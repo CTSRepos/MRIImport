@@ -1,0 +1,203 @@
+﻿using MRILib.Models;
+using System;
+using System.Collections.Generic;
+using CTSCore;
+using NPOI.XSSF.UserModel;
+using NPOI.SS.UserModel;
+using System.IO;
+using System.Text;
+using Serilog;
+using Serilog.Context;
+
+namespace MRILib
+{
+    public class XLSDBResult
+    {
+        public bool LastActionSucessFul { get; set; }
+        public string LastActionMessage { get; set; }
+        public string MoreInfoMessage { get; set; }
+        public string MoreInfoSource { get; set; }
+        public List<IMRITable> XLSData = new List<IMRITable>();
+    }
+
+    public class XLSDB
+    {
+        ILogger _logger;
+        public bool LastActionSucessFul { get; set; }
+        public string LastActionMessage { get; set; }
+        public string MoreInfoMessage { get; set; }
+        public string MoreInfoSource { get; set; }
+
+        public XLSDB(ILogger logger)
+        {
+            _logger = logger;
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            _logger.Information("Creating MRIDB");
+        }
+
+        public XLSDBResult ReadImportFile(string filepath, IMRITable tableType)
+        {
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            _logger.Information("ReadImportFile()");
+            LastActionSucessFul = true;
+            XLSDBResult res = new XLSDBResult();
+            List<IMRITable> ret = new List<IMRITable>();
+            if (filepath.Right(4).ToLower() == "xlsx" || filepath.Right(3).ToLower() == "xls")
+                ret = ReadXLSXFile(filepath, tableType);
+            if (filepath.Right(3).ToLower() == "csv")
+                ret = ReadCSVFile(filepath, tableType);
+            res.XLSData = ret;
+            res.LastActionMessage = LastActionMessage;
+            res.LastActionSucessFul = LastActionSucessFul;
+            res.MoreInfoMessage = MoreInfoMessage;
+            res.MoreInfoSource = MoreInfoSource;
+            return res;
+        }
+
+        private List<IMRITable> ReadCSVFile(string filepath, IMRITable tableType)
+        {
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            _logger.Information("ReadCSVFile()");
+
+            bool status = true;
+            List<IMRITable> list = new List<IMRITable>();
+            List<string> FileText = new List<string>();
+            Dictionary<int, string> heading = new Dictionary<int, string>();
+            MRICMMisc misc = new MRICMMisc();
+            int row = 0;
+            try
+            {
+                FileText.Clear();
+                FileText.AddRange(File.ReadLines(filepath));
+            }
+            catch (IOException ex)
+            {
+                LastActionSucessFul = false;
+                LastActionMessage = $"Can't read {filepath}";
+                MoreInfoSource = "MRIDB.ReadCSVFile()";
+                MoreInfoMessage = ex.Message;
+                status = false;
+            }
+            if(status)
+            {
+                try
+                {
+                    foreach (var line in FileText)
+                    {
+                        row++;
+                        if (row > 1)
+                            misc = new MRICMMisc();
+
+                        var ParsedLine = ParseCsv(line);
+                        for (int i = 0; i < ParsedLine.Length; i++)
+                        {
+                            if (row == 1)
+                                heading.Add(i, ParsedLine[i]);
+                            else
+                            {
+                                misc.LineNumber = row;
+                                misc.SetProperty(heading[i], ParsedLine[i]);
+                            }
+                        }
+                        if(row>1)
+                            list.Add(misc);
+                    }
+                }
+                catch (IOException ex)
+                {
+                    LastActionSucessFul = false;
+                    LastActionMessage = $"Can't read {filepath}";
+                    MoreInfoSource = "MRIDB.ReadCSVFile()";
+                    MoreInfoMessage = ex.Message;
+                    status = false;
+                }
+            }
+
+            return list;
+        }
+
+        private  List<IMRITable> ReadXLSXFile(string filePath, IMRITable tableType)
+        {
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            _logger.Information("ReadXLSXFile()");
+
+            List<IMRITable> list = new List<IMRITable>();
+            XSSFWorkbook book;
+            ISheet sheet;
+            bool newrow;
+            IMRITable xlsrow = (IMRITable)Activator.CreateInstance(tableType.GetType());
+
+            Dictionary<int, string> heading = new Dictionary<int, string>();
+            try
+            {
+                using (FileStream file = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    book = new XSSFWorkbook(file);
+                    sheet = book.GetSheet("IMPORT");
+                    if (sheet == null)
+                    {
+                        sheet = book.GetSheetAt(0);
+                    }
+
+                }
+
+
+                for (int row = 0; row <= sheet.LastRowNum; row++)
+                {
+                    newrow = true;
+                    for (int col = 0; col <= 500; col++)
+                    {
+                        //save the column headers
+                        if (row == 0 && sheet.GetRow(row).GetCell(col) != null && !sheet.GetRow(row).GetCell(col).ToString().Trim().IsNullOrEmpty())
+                        {
+                            heading.Add(col, sheet.GetRow(row).GetCell(col).ToString().Trim().ToUpper());
+                        }
+
+                        if (row > 0 && sheet.GetRow(row).GetCell(col) != null && !sheet.GetRow(row).GetCell(col).ToString().Trim().IsNullOrEmpty())
+                        {
+                            if (newrow)
+                            {
+                                xlsrow.LineNumber = row + 1;
+                                xlsrow.SetProperty(heading[col], sheet.GetRow(row).GetCell(col).ToString().Trim());
+                            }
+                        }
+                    }
+                    if (row != 0)
+                    {
+                        list.Add(xlsrow);
+                        xlsrow = (IMRITable)Activator.CreateInstance(tableType.GetType());
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                LastActionSucessFul = false;
+                LastActionMessage= "Could not read file.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "XLSDB.ReadXLSXFile()";
+            }
+            return list;
+        }
+
+        public string[] ParseCsv(string csv)
+        {
+            char obscureCharacter = 'ᖳ';
+            bool inquote = false;
+            StringBuilder sb = new StringBuilder();
+            for (int x = 0; x < csv.Length; x++)
+            {
+                if (csv.Substring(x, 1) == "\"")
+                    inquote = !inquote;
+
+                if (!inquote && csv.Substring(x, 1) == ",")
+                    sb.Append(obscureCharacter);
+                else
+                  if (csv.Substring(x, 1) != "\"")
+                    sb.Append(csv.Substring(x, 1));
+            }
+            var csvArray = sb.ToString().Split(obscureCharacter);
+
+            return csvArray;
+        }
+    }
+}

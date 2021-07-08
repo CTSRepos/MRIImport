@@ -1,0 +1,117 @@
+﻿@model Models.ViewModel
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" />
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.js"></script>
+    <script src="~/lib/bsAlerts/jquery.bsAlerts.min.js"></script>
+</head>
+<body class="body-content ml-4">
+
+    <!-- Error Alert-->
+    <div class="alert alert-danger alert-dismissible fade show" id="alert-error" role="alert" @(Model.ErrorMessage == null || Model.ErrorMessage.Length == 0 ? "hidden" : "")>
+        @Model.ErrorMessage
+        <a href="#dialog-moreinfo" class="link-info" data-bs-toggle="dialog-moreinfo" data-bs-target="#dialog-moreinfo" data-toggle="modal" style="padding-left:20px;" @(Model.MoreInfoMessage == null || @Model.MoreInfoMessage.Length == 0 ? "hidden" : "")>More Information</a>
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+        </button>
+    </div>
+
+    <!-- Success Alert-->
+    <div class="alert alert-success alert-dismissible fade show" id="alert-success" role="alert" @(Model.StatusMessage == null || Model.StatusMessage.Length == 0 ? "hidden" : "")>
+        @Model.StatusMessage
+        <a href="#dialog-moreinfo" class="link-info" data-bs-toggle="dialog-moreinfo" data-bs-target="#dialog-moreinfo" data-toggle="modal" style="padding-left:20px;" @(Model.MoreInfoMessage == null || @Model.MoreInfoMessage.Length == 0 ? "hidden" : "")>More Information</a>
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+        </button>
+    </div>
+
+    <!-- More Info Dialog Box-->
+    <div class="modal fade" id="dialog-moreinfo" tabindex="-1" data-bs-backdrop="static" tabinex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="exampleModalLabel">More Information</h5>
+                </div>
+                <div class="modal-body">
+                    <strong>Source:</strong><br />@Model.MoreInfoSource<br /><br />
+                    <strong>Message:</strong><br />@Model.MoreInfoMessage<br /><br />
+                    @if (Model.MoreInfoData != null && Model.MoreInfoData != "")
+                    {
+                    <strong>Data:</strong><br/>
+                    <textarea style="height:100px;max-height:100px; width:95%" rows="5" >@Model.MoreInfoData</textarea>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h3 class="text-primary mb-4">@ViewData["Title"]</h3>
+
+    <form method="post" enctype="multipart/form-data" asp-page="@Context.Request.PathBase" asp-route-db="@Model.Db" asp-route-UserID="@Model.UserId">
+
+        <!-- File Selector-->
+        <div class="input-group">
+            <div class="input-group-prepend">
+                <span class="input-group-text" id="">Select file:</span>
+            </div>
+            <input type="file" class="form-control" aria-describedby="inputGroupFileAddon04" aria-label="Upload" id="upload-file"
+                   accept=".csv,.xlsx,.xls" asp-for=UploadedFile onblur="validateform()"/>
+        </div>
+
+        @RenderBody()
+
+        <div class="input-group row mt-3 float-left">
+            <!-- upload button-->
+            <div class="col-3 float-left">
+                <button class="btn btn-primary" type="submit" id="btn-submit" action="post" disabled>
+                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true" id="sp-spinner" hidden></span>
+                    <span class="visually-hidden" id="btn-text">Import File</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Error Log-->
+        <div class="input-group" id="error-log" style="margin-top:100px" @(Model.ErrorLog != null && Model.ErrorLog.Count > 0 ? "" : "hidden")>
+            <h4>Error Log</h4>
+            <table class="table table-striped table-hover">
+                <thead>
+                    <tr scope="col" width="10%">Row Number</tr>
+                    <tr scope="col">Message</tr>
+                </thead>
+                <tbody>
+                    @if (Model.ErrorLog != null && Model.ErrorLog.Count > 0)
+                    {
+                        @foreach (var e in Model.ErrorLog)
+                        {
+                            <tr>
+                                <td width="10%">@e.LineNumber</td>
+                                <td>@e.Message</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </form>
+
+    <script>
+        $('#btn-submit').click(function () {
+            $('#error-log').attr('hidden', true)
+            $('#alert-error').attr('hidden', true);
+            $('#alert-success').attr('hidden', true);
+            $('#sp-spinner').removeAttr('hidden');
+            $('#btn-text').text("Working...");
+            $('#btn-submit').attr('disabled', true);
+        });
+    </script>
+</body>
+</html>

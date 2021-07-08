@@ -1,0 +1,401 @@
+﻿using System;
+using System.Collections.Generic;
+using MRILib.Models;
+using Dapper;
+using Microsoft.Data.SqlClient;
+using System.Linq;
+using System.Text;
+using Serilog;
+using Serilog.Context;
+
+namespace MRILib
+{
+    public class MRIDB
+    {
+        string _ConnectionString;
+        SqlConnection _cn;
+        public bool LastActionSucessFul { get; set; }
+        public string LastActionMessage { get; set; }
+        public string MoreInfoMessage { get; set; }
+        public string MoreInfoSource { get; set; }
+        public string MoreInfoData { get; set; }
+        private ILogger _logger { get; set; }
+        public MRIDB(string ConnectionString, ILogger logger)
+        {
+
+            _ConnectionString = ConnectionString;
+            _cn = new SqlConnection(_ConnectionString);
+            _logger = logger;
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            _logger.Information("Creating MRIDB");
+        }
+
+        public List<MRIEntity> GetMRIEntityList()
+        {
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            _logger.Information("GetMRIEntityList()");
+            LastActionSucessFul = true;
+            LastActionMessage = null;
+            List<MRIEntity> list = new List<MRIEntity>();
+            try
+            {
+                list = _cn.Query<MRIEntity>(@"SELECT 
+                                    RTRIM(ENTITYID) ENTITYID
+                                    ,RTRIM(NAME) NAME
+                                    ,CURPED
+                                    FROM ENTITY (NOLOCK) 
+                                    ORDER BY ENTITYID").ToList();
+            }
+            catch (SqlException ex)
+            {
+                LastActionMessage = "Could not load entity list.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "MRIDB.GetMRIEntityList()";
+                LastActionSucessFul = false;
+            }
+
+            return list;
+        }
+
+        public List<MRIGLAccount> GetMRIAccountList()
+        {
+            _logger.Information("GetMRIAccountList()");
+            LastActionSucessFul = true;
+            LastActionMessage = null;
+            List<MRIGLAccount> list = new List<MRIGLAccount>();
+            try
+            {
+                list = _cn.Query<MRIGLAccount>(@"SELECT 
+                                    RTRIM(ACCTNUM) ACCTNUM
+                                    ,RTRIM(ACCTNAME) ACCTNAME
+                                    ,ISNULL(ACTIVE,'Y') ACTIVE
+                                    ,ISNULL(JCREQ,'N') JCREQ
+                                    FROM GACC (NOLOCK) 
+                                    WHERE 1=1
+                                    AND TYPE IN ('B','C','I')
+                                    AND ACTIVE='Y' 
+                                    ORDER BY ACCTNUM").ToList();
+            }
+            catch (SqlException ex)
+            {
+                LastActionMessage = "Could not load GL account list.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "MRIDB.GetMRIAccountList()";
+                LastActionSucessFul = false;
+            }
+
+            return list;
+        }
+
+        public List<MRIDepartment> GetMRIDepartmentList()
+        {
+            _logger.Information("GetMRIDepartmentList()");
+            LastActionSucessFul = true;
+            LastActionMessage = null;
+            List<MRIDepartment> list = new List<MRIDepartment>();
+            try
+            {
+                list = _cn.Query<MRIDepartment>(@"SELECT 
+                                    RTRIM(DEPARTMENT) DEPARTMENT
+                                    ,rtrim(DESCRPN) DESCRPN
+                                    FROM GDEP (NOLOCK) 
+                                    WHERE 1=1
+                                    ORDER BY DEPARTMENT").ToList();
+            }
+            catch (SqlException ex)
+            {
+                LastActionMessage = "Could not load Department list.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "MRIDB.GetMRIDepartmentList()";
+                LastActionSucessFul = false;
+            }
+            return list;
+        }
+
+        public List<MRIBasis> GetMRIBasisList()
+        {
+            _logger.Information("GetMRIBasisList()");
+            LastActionSucessFul = true;
+            LastActionMessage = null;
+            List<MRIBasis> list = new List<MRIBasis>();
+            try
+            {
+                list = _cn.Query<MRIBasis>(@"SELECT 
+                                    RTRIM(BASIS) BASIS
+                                    ,rtrim(DESCRPTN) DESCRPTN
+                                    FROM BTYP (NOLOCK) 
+                                    WHERE 1=1
+                                    ORDER BY BASIS").ToList();
+            }
+            catch (SqlException ex)
+            {
+                LastActionMessage = "Could not load Basis list.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "MRIDB.GetMRIBasisList()";
+                LastActionSucessFul = false;
+            }
+            return list;
+        }
+
+        public List<MRIJob> GetMRIJobLIst()
+        {
+            _logger.Information("GetMRIJobList()");
+            LastActionSucessFul = true;
+            LastActionMessage = null;
+            List<MRIJob> list = new List<MRIJob>();
+            try
+            {
+                list = _cn.Query<MRIJob>(@"SELECT 
+                                    RTRIM(JOBCODE) JOBCODE
+                                    ,rtrim(DESCRPTN) DESCRPTN
+                                    ,ISNULL(JACTIVE,'N') JACTIVE
+                                    FROM GJOB (NOLOCK) 
+                                    WHERE 1=1
+                                    AND JACTIVE='Y' 
+                                    ORDER BY JOBCODE").ToList();
+            }
+            catch (SqlException ex)
+            {
+                LastActionMessage = "Could not load Job Code list.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "MRIDB.GetMRIJobList()";
+                LastActionSucessFul = false;
+            }
+
+            return list;
+        }
+
+        public List<MRIBuilding> GetMRIBuildingList()
+        {
+            _logger.Information("GetMRIBuildingList()");
+            LastActionSucessFul = true;
+            LastActionMessage = null;
+            List<MRIBuilding> list = new List<MRIBuilding>();
+            try
+            {
+                list = _cn.Query<MRIBuilding>(@"SELECT 
+                                    RTRIM(BLDGID) BLDGID
+                                    ,RTRIM(BLDGNAME) BLDGNAME
+                                    FROM BLDG (NOLOCK) 
+                                    ORDER BY BLDGID").ToList();
+            }
+            catch (SqlException ex)
+            {
+                LastActionMessage = "Could not load building list.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "MRIDB.GetMRIBuildingList()";
+                LastActionSucessFul = false;
+            }
+
+            return list;
+        }
+
+        public List<MRIIncomeCategory> GetMRIIncomeCategoryList()
+        {
+            _logger.Information("GetMRIIncomeCategoryList()");
+            LastActionSucessFul = true;
+            LastActionMessage = null;
+            List<MRIIncomeCategory> list = new List<MRIIncomeCategory>();
+            try
+            {
+                list = _cn.Query<MRIIncomeCategory>(@"SELECT 
+                                    RTRIM(INCCAT) INCCAT
+                                    ,RTRIM(DESCRPTN) DESCRPTN
+                                    FROM INCH (NOLOCK) 
+                                    ORDER BY INCCAT").ToList();
+            }
+            catch (SqlException ex)
+            {
+                LastActionMessage = "Could not load income category list.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "MRIDB.GetMRIIncomeCategoryList()";
+                LastActionSucessFul = false;
+            }
+
+            return list;
+        }
+
+        public List<MRILease> GetMRILeaseList()
+        {
+            _logger.Information("GetMRILeaseList()");
+            LastActionSucessFul = true;
+            LastActionMessage = null;
+            List<MRILease> list = new List<MRILease>();
+            try
+            {
+                list = _cn.Query<MRILease>(@"SELECT 
+                                    RTRIM(BLDGID) BLDGID
+                                    ,RTRIM(LEASID) LEASID
+                                    ,RTRIM(OCCPNAME) OCCPNAME
+                                    ,RTRIM(MOCCPID) MOCCPID
+                                    ,RTRIM(OCPSTAT) OCCPSTAT
+                                    FROM LEAS (NOLOCK) 
+                                    ORDER BY BLDGID,LEASID").ToList();
+            }
+            catch (SqlException ex)
+            {
+                LastActionMessage = "Could not load lease list.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "MRIDB.GetMRILeaseList()";
+                LastActionSucessFul = false;
+            }
+
+            return list;
+        }
+
+
+
+        public bool UploadJournal(List<MRIJournal> data, string UserId)
+        {
+            _logger.Information("UploadJournal()");
+            bool status = true;
+            string sql = "";
+            int starting_ref = 0;
+            int ref_count = 0;
+            int mriseq = 0;
+            int reflen = 0;
+            int rowno = 1;
+            //Get LastUsed from MRISEQ
+            try
+            {
+                mriseq = _cn.Query<int>("select lastused from mriseq where seqid='JOURNAL'").FirstOrDefault();
+            }
+            catch (SqlException ex)
+            {
+                status = false;
+                LastActionMessage = $"Can not jet JOURNAL sequence number from MRISEQ";
+                LastActionSucessFul = false;
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "MRIDB.UploadJOurnal()";
+            }
+
+            //Get the Len of JOURNAL.REF
+            if (status)
+            {
+                try
+                {
+                    reflen = _cn.Query<int>("select FLDLENGTH from MRIField where tablename='journal' and FIELDNAME = 'REF'").FirstOrDefault();
+                    starting_ref = mriseq + 1;
+                }
+                catch (SqlException ex)
+                {
+                    status = false;
+                    LastActionMessage = $"Can not get JOURNAL sequence number from MRISEQ";
+                    LastActionSucessFul = false;
+                    MoreInfoMessage = ex.Message;
+                    MoreInfoSource = "MRIDB.UploadJOurnal()";
+                }
+            }
+
+            //Adjust the REFS
+            if (status)
+            {
+                var jerefs = data.Select(a => a.REF).Distinct().ToList();
+                foreach (var j in jerefs)
+                {
+                    mriseq++;
+                    ref_count++;
+                    for (int i = 0; i < data.Count(); i++)
+                    {
+                        if (data[i].REF == j)
+                        {
+                            data[i].REF = mriseq.ToString().PadRight(reflen, '0');
+                            data[i].USERID = UserId;
+                            data[i].LASTDATE = DateTime.Now.ToString();
+                        }
+                    }
+                }
+
+            }
+
+            //Create the update queries
+            if (status)
+            {
+                for (int i = 0; i < data.Count; i++)
+                {
+                    StringBuilder query = new StringBuilder();
+
+                    int x = 0;
+                    query.Append($"INSERT INTO {data[0].TableName} (");
+                    foreach (var a in data[i].GetType().GetProperties())
+                    {
+                        if (a.Name != "SetProperty" && a.Name != "GetProperty" && a.Name != "TableName" && a.Name != "UpdateQuery" && a.Name != "LineNumber")
+                        {
+                            x++;
+                            if (x > 1)
+                                query.Append(",");
+                            query.Append(a.Name);
+                        }
+                    }
+                    query.Append(") VALUES (");
+
+
+                    //add the parameters
+                    x = 0;
+                    foreach (var a in data[0].GetType().GetProperties())
+                    {
+                        if (a.Name != "SetProperty" && a.Name != "GetProperty" && a.Name != "TableName" && a.Name != "UpdateQuery" && a.Name != "LineNumber")
+                        {
+                            x++;
+                            if (x > 1)
+                                query.Append(",");
+                            query.Append("@" + a.Name);
+                        }
+                    }
+                    query.Append(")");
+                    data[i].UpdateQuery = query.ToString();
+                }
+            }
+
+            //insert the records
+            if (status)
+            {
+                using (_cn)
+                {
+                    //Open the database
+                    try
+                    {
+                        _cn.Open();
+                    }
+                    catch (SqlException ex)
+                    {
+                        status = false;
+                        LastActionMessage = $"Error connecting to the database.";
+                        LastActionSucessFul = false;
+                        MoreInfoMessage = ex.Message;
+                        MoreInfoSource = "MRIDB.UploadJOurnal()";
+                    }
+
+                    using (var transaction = _cn.BeginTransaction())
+                    {
+                        try
+                        {
+                            foreach (var q in data)
+                            {
+                                rowno++;
+                                sql = q.UpdateQuery;
+                                _cn.Execute(sql, q, transaction);
+                            }
+                            _cn.Execute($"update MRISEQ set lastused=@x where seqid='JOURNAL'",new{x=mriseq},transaction);
+                            transaction.Commit();
+                            LastActionSucessFul = true;
+                            LastActionMessage = $"{data.Count} rows imported into {ref_count} journal {(ref_count==1 ? "entry" : "entries")}.  The {(ref_count==1 ? "" :"first ")}reference number is {starting_ref}";
+                            return status;
+                        }
+                        catch (SqlException ex)
+                        {
+                            transaction.Rollback();
+                            status = false;
+                            LastActionMessage = $"Error saving row {rowno}";
+                            LastActionSucessFul = false;
+                            MoreInfoMessage = ex.Message;
+                            MoreInfoSource = "MRIDB.UploadJOurnal()";
+                            MoreInfoData = sql;
+                        }
+                    }
+                }
+            }
+            return status;
+        }
+    }
+}

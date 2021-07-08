@@ -1,0 +1,44 @@
+﻿@page
+@model MRIImport.Pages.CMMiscModel
+@{
+    ViewData["Title"] = "Import Tenant Charges";
+}
+
+
+<script type="text/javascript">
+    function validateform() {
+        var enable = true;
+        var batchdate = document.getElementById("batch-date").value;
+        var batchdesc = document.getElementById("batch-desc").value;
+        var filename = document.getElementById("upload-file").value;
+
+        if(batchdate == "" || batchdesc=="" || filename == "")
+            enable = false;
+
+        if (enable == true)
+            document.getElementById("btn-submit").disabled = false;
+        else
+            document.getElementById("btn-submit").disabled = true;
+    }
+</script>
+
+<div class="row g-3" style="margin-top:20px;">
+    <div class="col-md-6">
+        <label for="batch-desc" class="form-label">Batch Description</label>
+        <input type="text" class="form-control" id="batch-desc" onblur="validateform()">
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <label for="batch-date" class="form-label">Batch Date</label>
+        <input type="date" class="form-control" id="batch-date" onblur="validateform()">
+    </div>
+</div>
+
+<div class="input-group row mt-3 float-left">
+    <!-- Template-->
+    <div class="col-5 float-left">
+        <a href="BEACON_MRI_WEB_JOURNAL_UPLOAD_TEMPLATE.xlsx">Download Template and Instructions</a>
+    </div>
+</div>

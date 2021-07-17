@@ -63,8 +63,8 @@ namespace MRILib
             List<IMRITable> list = new List<IMRITable>();
             List<string> FileText = new List<string>();
             Dictionary<int, string> heading = new Dictionary<int, string>();
-            MRICMMisc misc = new MRICMMisc();
             int row = 0;
+            IMRITable csvrow = (IMRITable)Activator.CreateInstance(tableType.GetType());
             try
             {
                 FileText.Clear();
@@ -86,7 +86,7 @@ namespace MRILib
                     {
                         row++;
                         if (row > 1)
-                            misc = new MRICMMisc();
+                            csvrow = (IMRITable)Activator.CreateInstance(tableType.GetType());
 
                         var ParsedLine = ParseCsv(line);
                         for (int i = 0; i < ParsedLine.Length; i++)
@@ -95,12 +95,15 @@ namespace MRILib
                                 heading.Add(i, ParsedLine[i]);
                             else
                             {
-                                misc.LineNumber = row;
-                                misc.SetProperty(heading[i], ParsedLine[i]);
+                                csvrow.LineNumber = row;
+                                csvrow.SetProperty(heading[i], ParsedLine[i]);
                             }
                         }
-                        if(row>1)
-                            list.Add(misc);
+                        if (row > 1)
+                        {
+                            list.Add(csvrow);
+                            csvrow = (IMRITable)Activator.CreateInstance(tableType.GetType());
+                        }
                     }
                 }
                 catch (IOException ex)

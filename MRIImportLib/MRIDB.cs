@@ -112,6 +112,31 @@ namespace MRILib
             return list;
         }
 
+        public List<MRIBudgetType> GetMRIBudgetTypeList()
+        {
+            _logger.Information("GetMRIBudgetTypeList()");
+            LastActionSucessFul = true;
+            LastActionMessage = null;
+            List<MRIBudgetType> list = new List<MRIBudgetType>();
+            try
+            {
+                list = _cn.Query<MRIBudgetType>(@"SELECT 
+                                    RTRIM(BUDTYPE) BUDTYPE
+                                    ,rtrim(DESCRPTN) DESCRPTN
+                                    FROM GBTY (NOLOCK) 
+                                    WHERE 1=1
+                                    ORDER BY BUDTYPE").ToList();
+            }
+            catch (SqlException ex)
+            {
+                LastActionMessage = "Could not load Budget Type list.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "MRIDB.GetMRIBudgetTypeList()";
+                LastActionSucessFul = false;
+            }
+            return list;
+        }
+
         public List<MRIBasis> GetMRIBasisList()
         {
             _logger.Information("GetMRIBasisList()");
@@ -243,14 +268,132 @@ namespace MRILib
             return list;
         }
 
-
-
-        public bool UploadJournal(List<MRIJournal> data, string UserId)
+        public bool UploadBudget(List<MRIBudget> data, string UserId, bool updateBudget)
         {
             _logger.Information("UploadJournal()");
             bool status = true;
             string sql = "";
-            int starting_ref = 0;
+            int rowno = 1;
+
+            for (int i = 0; i < data.Count(); i++)
+            {
+                data[i].USERID = UserId;
+                data[i].LASTDATE = DateTime.Now.ToString();
+            }
+
+
+            //Create the queries
+            if (status)
+            {
+                for (int i = 0; i < data.Count; i++)
+                {
+                    StringBuilder query = new StringBuilder();
+
+                    if (updateBudget)
+                    {
+                        query.Append($@"DELETE BUDGETS 
+                                        WHERE 1=1 
+                                        AND PERIOD=@PERIOD 
+                                        AND ENTITYID=@ENTITYID 
+                                        AND DEPARTMENT=@DEPARTMENT
+                                        AND ACCTNUM=@ACCTNUM
+                                        AND BASIS=@BASIS
+                                        AND BUDTYPE=@BUDTYPE;");
+
+                    }                 
+                    int x = 0;
+                    query.Append($"INSERT INTO {data[0].TableName} (");
+                    foreach (var a in data[i].GetType().GetProperties())
+                    {
+                        if (a.Name != "SetProperty" && a.Name != "GetProperty" && a.Name != "TableName" && a.Name != "UpdateQuery" && a.Name != "LineNumber")
+                        {
+                            x++;
+                            if (x > 1)
+                                query.Append(",");
+                            query.Append(a.Name);
+                        }
+                    }
+                    query.Append(") VALUES (");
+
+
+                    //add the parameters
+                    x = 0;
+                    foreach (var a in data[0].GetType().GetProperties())
+                    {
+                        if (a.Name != "SetProperty" && a.Name != "GetProperty" && a.Name != "TableName" && a.Name != "UpdateQuery" && a.Name != "LineNumber")
+                        {
+                            x++;
+                            if (x > 1)
+                                query.Append(",");
+                            query.Append("@" + a.Name);
+                        }
+                    }
+                    query.Append(")");
+                    data[i].UpdateQuery = query.ToString();
+                }
+            }
+
+            //insert the records
+            if (status)
+            {
+                using (_cn)
+                {
+                    //Open the database
+                    try
+                    {
+                        _cn.Open();
+                    }
+                    catch (SqlException ex)
+                    {
+                        status = false;
+                        LastActionMessage = $"Error connecting to the database.";
+                        LastActionSucessFul = false;
+                        MoreInfoMessage = ex.Message;
+                        MoreInfoSource = "MRIDB.UploadBudget()";
+                    }
+
+                    using (var transaction = _cn.BeginTransaction())
+                    {
+                        try
+                        {
+                            foreach (var q in data)
+                            {
+                                rowno++;
+                                sql = q.UpdateQuery;
+                                _cn.Execute(sql, q, transaction);
+                            }
+
+    
+                            transaction.Commit();
+                            LastActionSucessFul = true;
+                            LastActionMessage = $"{data.Count} rows imported. ";
+                            return status;
+                        }
+                        catch (SqlException ex)
+                        {
+                            transaction.Rollback();
+                            status = false;
+                            if (ex.Message.IndexOf("Violation of PRIMARY KEY constraint") >= 0)
+                                LastActionMessage = $"File not Imported: Row {rowno} could not be saved beacuse it already exists";
+                            else
+                                LastActionMessage = $"File not Imported: Error saving row {rowno}";
+                            LastActionSucessFul = false;
+                            MoreInfoMessage = ex.Message;
+                            MoreInfoSource = "MRIDB.UploadJOurnal()";
+                            MoreInfoData = sql;
+                        }
+                    }
+                }
+            }
+            return status;
+
+        }
+        public bool UploadJournal(List<MRIJournal> data, string UserId, bool keepGLRefs)
+        {
+            _logger.Information("UploadJournal()");
+            bool status = true;
+            string sql = "";
+            string starting_ref = "0";
             int ref_count = 0;
             int mriseq = 0;
             int reflen = 0;
@@ -263,7 +406,7 @@ namespace MRILib
             catch (SqlException ex)
             {
                 status = false;
-                LastActionMessage = $"Can not jet JOURNAL sequence number from MRISEQ";
+                LastActionMessage = $"Can not get JOURNAL sequence number from MRISEQ";
                 LastActionSucessFul = false;
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "MRIDB.UploadJOurnal()";
@@ -275,7 +418,7 @@ namespace MRILib
                 try
                 {
                     reflen = _cn.Query<int>("select FLDLENGTH from MRIField where tablename='journal' and FIELDNAME = 'REF'").FirstOrDefault();
-                    starting_ref = mriseq + 1;
+                    starting_ref = (mriseq + 1).ToString();
                 }
                 catch (SqlException ex)
                 {
@@ -287,28 +430,30 @@ namespace MRILib
                 }
             }
 
-            //Adjust the REFS
-            if (status)
+            //Adjust the REFS if necessary
+            var jerefs = data.Select(a => a.REF).Distinct().ToList();
+            foreach (var j in jerefs)
             {
-                var jerefs = data.Select(a => a.REF).Distinct().ToList();
-                foreach (var j in jerefs)
+                mriseq++;
+                ref_count++;
+                for (int i = 0; i < data.Count(); i++)
                 {
-                    mriseq++;
-                    ref_count++;
-                    for (int i = 0; i < data.Count(); i++)
+                    if (keepGLRefs && i == 0)
+                        starting_ref = j;
+                    if (data[i].REF == j)
                     {
-                        if (data[i].REF == j)
+                        if (!keepGLRefs)
                         {
                             data[i].REF = mriseq.ToString().PadRight(reflen, '0');
-                            data[i].USERID = UserId;
-                            data[i].LASTDATE = DateTime.Now.ToString();
                         }
+                        data[i].USERID = UserId;
+                        data[i].LASTDATE = DateTime.Now.ToString();
                     }
                 }
-
             }
 
-            //Create the update queries
+
+            //Create the queries
             if (status)
             {
                 for (int i = 0; i < data.Count; i++)
@@ -376,17 +521,24 @@ namespace MRILib
                                 sql = q.UpdateQuery;
                                 _cn.Execute(sql, q, transaction);
                             }
-                            _cn.Execute($"update MRISEQ set lastused=@x where seqid='JOURNAL'",new{x=mriseq},transaction);
+
+                            if (!keepGLRefs)
+                            {
+                                _cn.Execute($"update MRISEQ set lastused=@x where seqid='JOURNAL'", new { x = mriseq }, transaction);
+                            }
                             transaction.Commit();
                             LastActionSucessFul = true;
-                            LastActionMessage = $"{data.Count} rows imported into {ref_count} journal {(ref_count==1 ? "entry" : "entries")}.  The {(ref_count==1 ? "" :"first ")}reference number is {starting_ref}";
+                            LastActionMessage = $"{data.Count} rows imported into {ref_count} journal {(ref_count == 1 ? "entry" : "entries")}.  The {(ref_count == 1 ? "" : "first ")}reference number is {starting_ref}";
                             return status;
                         }
                         catch (SqlException ex)
                         {
                             transaction.Rollback();
                             status = false;
-                            LastActionMessage = $"Error saving row {rowno}";
+                            if (ex.Message.IndexOf("Violation of PRIMARY KEY constraint") >= 0)
+                                LastActionMessage = $"File not Imported: Row {rowno} could not be saved beacuse it already exists";
+                            else
+                                LastActionMessage = $"File not Imported: Error saving row {rowno}";
                             LastActionSucessFul = false;
                             MoreInfoMessage = ex.Message;
                             MoreInfoSource = "MRIDB.UploadJOurnal()";

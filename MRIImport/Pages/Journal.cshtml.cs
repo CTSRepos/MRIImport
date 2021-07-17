@@ -26,6 +26,10 @@ namespace MRIImport.Pages.Shared
         MRIDB _MRIDB;
         XLSDB _XLSDB;
         XLSDBResult XLSDBData;
+
+        private string ConnectionString { get; set; }
+        private string _ImportFileFullPath { get; set; }
+        private IConfiguration Configuration { get; set; }
         public JournalModel(IConfiguration config)
         {
             Configuration = config;
@@ -41,11 +45,6 @@ namespace MRIImport.Pages.Shared
 
         }
 
-        private string ConnectionString { get; set; }
-
-        private string _ImportFileFullPath { get; set; }
-
-        private IConfiguration Configuration { get; set; }
 
 
         public void OnGet()
@@ -54,115 +53,231 @@ namespace MRIImport.Pages.Shared
             Db = Request.Query["db"].ToString();
             UserId = Request.Query["UserId"].ToString();
             _logger.Information("Onget()   query={r}   DB={d}    UserId={u}", Request.QueryString, Db, UserId);
-
         }
 
         public void OnPost()
         {
             LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
-            _logger.Information("OnPost() query={r}   DB={d}    UserId={u}", Request.QueryString, Db, UserId);
+            _logger.Information("Entering OnPost()");
+            System.IO.File.AppendAllText("log.txt", "Entering OnPost()" + Environment.NewLine);
+
             bool status = true;
             var stopwatch = new Stopwatch();
             int RowCount = 0;
             ErrorLog = new List<ErrorLog>();
 
+            _logger.Information("Entering OnPost()");
+            System.IO.File.AppendAllText("log.txt", "Entering OnPost() 2" + Environment.NewLine);
+
+
             stopwatch.Start();
+            try
+            {
+                Db = Request.Query["db"].ToString();
+                ConnectionString = Configuration.GetConnectionString(Db);
+                if (ConnectionString == "" || ConnectionString == null)
+                    ConnectionString = Configuration.GetConnectionString("DEFAULT");
+                UserId = Request.Query["UserId"].ToString();
 
-            Db = Request.Query["db"].ToString();
-            ConnectionString = Configuration.GetConnectionString(Db);
-            if (ConnectionString == "")
-                ConnectionString = Configuration.GetConnectionString("DEFAULT");
-            UserId = Request.Query["UserId"].ToString();
+                _logger.Information("Onget()   query={r}   DB={d}    UserId={u}", Request.QueryString, Db, UserId);
+                System.IO.File.AppendAllText("log.txt", "Entering OnPost() 3" + Environment.NewLine);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error getting connection info {ex}", ex);
+                ErrorMessage = "Error getting connection info";
+                MoreInfoSource = "OnPost()";
+                MoreInfoMessage = ex.ToString();
+                status = false;
 
-            _logger.Information("query={r}   DB={d}    UserId={u}", Request.QueryString, Db, UserId);
+            }
 
-            _MRIDB = new MRIDB(ConnectionString, _logger);
-            _XLSDB = new XLSDB(_logger);
 
             status = SaveFile();
 
+            _logger.Information("Entering OnPost()");
+            System.IO.File.AppendAllText("log.txt", "Entering OnPost() 4" + Environment.NewLine);
+
+            try
+            {
+                _MRIDB = new MRIDB(ConnectionString, _logger);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error creating MRIDB()", ex);
+                ErrorMessage = "Error creating MRIDB()";
+                MoreInfoSource = "OnPost()";
+                MoreInfoMessage = ex.ToString();
+                status = false;
+
+            }
+
+            try
+            {
+                _XLSDB = new XLSDB(_logger);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error creating XLSDB()", ex);
+                ErrorMessage = "Error creating XLSDB()";
+                MoreInfoSource = "OnPost()";
+                MoreInfoMessage = ex.ToString();
+                status = false;
+            }
+
             if (status)
             {
-                _JournalList.Clear();
-                XLSDBData = _XLSDB.ReadImportFile(_ImportFileFullPath, new MRIJournal());
-                if (!XLSDBData.LastActionSucessFul)
+                try
                 {
-                    ErrorMessage = XLSDBData.LastActionMessage;
-                    MoreInfoSource = XLSDBData.MoreInfoSource;
-                    MoreInfoMessage = XLSDBData.MoreInfoMessage;
+                    _JournalList.Clear();
+                    XLSDBData = _XLSDB.ReadImportFile(_ImportFileFullPath, new MRIJournal());
+                    if (!XLSDBData.LastActionSucessFul)
+                    {
+                        ErrorMessage = XLSDBData.LastActionMessage;
+                        MoreInfoSource = XLSDBData.MoreInfoSource;
+                        MoreInfoMessage = XLSDBData.MoreInfoMessage;
+                        status = false;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ErrorMessage = "Error saving the file.";
+                    MoreInfoMessage = ex.Message;
+                    MoreInfoSource = "OnPost()";
                     status = false;
                 }
             }
 
-            if (status)
+            try
             {
-                foreach (var i in XLSDBData.XLSData)
+                if (status)
                 {
-                    RowCount++;
-                    _JournalList.Add((MRIJournal)i);
+                    foreach (var i in XLSDBData.XLSData)
+                    {
+                        RowCount++;
+                        _JournalList.Add((MRIJournal)i);
+                    }
                 }
             }
-
-            if (status)
+            catch (Exception ex)
             {
-                _EntitiyList = _MRIDB.GetMRIEntityList();
-                status = _MRIDB.LastActionSucessFul;
-                if (!status)
-                {
-                    ErrorMessage = _MRIDB.LastActionMessage;
-                    MoreInfoSource = _MRIDB.MoreInfoSource;
-                    MoreInfoMessage = _MRIDB.MoreInfoMessage;
-                }
+                ErrorMessage = "Error converting to MRIJourna().";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "OnPost()";
+                status = false;
             }
 
-            if (status)
+            try
             {
-                _AccountList = _MRIDB.GetMRIAccountList();
-                status = _MRIDB.LastActionSucessFul;
-                if (!status)
+                if (status)
                 {
-                    ErrorMessage = _MRIDB.LastActionMessage;
-                    MoreInfoSource = _MRIDB.MoreInfoSource;
-                    MoreInfoMessage = _MRIDB.MoreInfoMessage;
+                    _EntitiyList = _MRIDB.GetMRIEntityList();
+                    status = _MRIDB.LastActionSucessFul;
+                    if (!status)
+                    {
+                        ErrorMessage = _MRIDB.LastActionMessage;
+                        MoreInfoSource = _MRIDB.MoreInfoSource;
+                        MoreInfoMessage = _MRIDB.MoreInfoMessage;
+                    }
                 }
             }
-
-            if (status)
+            catch (Exception ex)
             {
-                _JobList = _MRIDB.GetMRIJobLIst();
-                status = _MRIDB.LastActionSucessFul;
-                if (!status)
-                {
-                    ErrorMessage = _MRIDB.LastActionMessage;
-                    MoreInfoSource = _MRIDB.MoreInfoSource;
-                    MoreInfoMessage = _MRIDB.MoreInfoMessage;
-                }
+                ErrorMessage = "Error getting entities";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "OnPost()";
+                status = false;
             }
 
-            if (status)
+            try
             {
-                _DepartmentList = _MRIDB.GetMRIDepartmentList();
-                status = _MRIDB.LastActionSucessFul;
-                if (!status)
+                if (status)
                 {
-                    ErrorMessage = _MRIDB.LastActionMessage;
-                    MoreInfoSource = _MRIDB.MoreInfoSource;
-                    MoreInfoMessage = _MRIDB.MoreInfoMessage;
+                    _AccountList = _MRIDB.GetMRIAccountList();
+                    status = _MRIDB.LastActionSucessFul;
+                    if (!status)
+                    {
+                        ErrorMessage = _MRIDB.LastActionMessage;
+                        MoreInfoSource = _MRIDB.MoreInfoSource;
+                        MoreInfoMessage = _MRIDB.MoreInfoMessage;
+                    }
                 }
             }
-
-            if (status)
+            catch (Exception ex)
             {
-                _BasisList = _MRIDB.GetMRIBasisList();
-                status = _MRIDB.LastActionSucessFul;
-                if (!status)
-                {
-                    ErrorMessage = _MRIDB.LastActionMessage;
-                    MoreInfoSource = _MRIDB.MoreInfoSource;
-                    MoreInfoMessage = _MRIDB.MoreInfoMessage;
-                }
+                ErrorMessage = "Error getting gl accounts.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "OnPost()";
+                status = false;
             }
 
+            try
+            {
+                if (status)
+                {
+                    _JobList = _MRIDB.GetMRIJobLIst();
+                    status = _MRIDB.LastActionSucessFul;
+                    if (!status)
+                    {
+                        ErrorMessage = _MRIDB.LastActionMessage;
+                        MoreInfoSource = _MRIDB.MoreInfoSource;
+                        MoreInfoMessage = _MRIDB.MoreInfoMessage;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorMessage = "Error getting jobs.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "OnPost()";
+                status = false;
+            }
+
+
+            try
+            {
+                if (status)
+                {
+                    _DepartmentList = _MRIDB.GetMRIDepartmentList();
+                    status = _MRIDB.LastActionSucessFul;
+                    if (!status)
+                    {
+                        ErrorMessage = _MRIDB.LastActionMessage;
+                        MoreInfoSource = _MRIDB.MoreInfoSource;
+                        MoreInfoMessage = _MRIDB.MoreInfoMessage;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorMessage = "Error getting departments.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "OnPost()";
+                status = false;
+            }
+
+
+            try
+            {
+                if (status)
+                {
+                    _BasisList = _MRIDB.GetMRIBasisList();
+                    status = _MRIDB.LastActionSucessFul;
+                    if (!status)
+                    {
+                        ErrorMessage = _MRIDB.LastActionMessage;
+                        MoreInfoSource = _MRIDB.MoreInfoSource;
+                        MoreInfoMessage = _MRIDB.MoreInfoMessage;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorMessage = "Error getting basis.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "OnPost()";
+                status = false;
+            }
 
             if (status)
             {
@@ -229,7 +344,7 @@ namespace MRIImport.Pages.Shared
                     }
 
                     //check for valid period
-                    var datetest = j.PERIOD.Left(4) + "/01/" + j.PERIOD.Right(2);
+                    var datetest = j.PERIOD.Right(2) + "/01/" + j.PERIOD.Left(4);
                     if (j.PERIOD.IsNullOrEmpty() || !datetest.IsDate())
                     {
                         ErrorMessage = "File not imported due to validation errors.";
@@ -296,26 +411,30 @@ namespace MRIImport.Pages.Shared
 
                 if (status)
                 {
-                    status = _MRIDB.UploadJournal(_JournalList, UserId);
-                }
-
-                stopwatch.Stop();
-                if (status)
-                {
-                    StatusMessage = _MRIDB.LastActionMessage;
-                    MoreInfoMessage = $"{RowCount} records inserted in {stopwatch.ElapsedMilliseconds / 1000} seconds.";
+                    var keepGLRefs = Configuration.GetSection("ApplicationSettings").GetValue<bool>("KeepGLRefs");
+                    status = _MRIDB.UploadJournal(_JournalList, UserId, keepGLRefs);
+                    stopwatch.Stop();
+                    if (status)
+                    {
+                        StatusMessage = _MRIDB.LastActionMessage;
+                        MoreInfoMessage = $"{RowCount} records inserted in {stopwatch.ElapsedMilliseconds / 1000} seconds.";
+                    }
+                    else
+                    {
+                        ErrorMessage = _MRIDB.LastActionMessage;
+                        MoreInfoMessage = _MRIDB.MoreInfoMessage;
+                        MoreInfoData = _MRIDB.MoreInfoData;
+                        MoreInfoSource = _MRIDB.MoreInfoSource;
+                        status = false;
+                    }
                 }
                 else
                 {
-                    ErrorMessage = _MRIDB.LastActionMessage;
-                    MoreInfoMessage = _MRIDB.MoreInfoMessage;
-                    MoreInfoData = _MRIDB.MoreInfoData;
-                    MoreInfoSource = _MRIDB.MoreInfoSource;
-
+                    stopwatch.Stop();
                 }
             }
-        }
 
+        }
         private bool SaveFile()
         {
             bool status = true;
@@ -328,8 +447,11 @@ namespace MRIImport.Pages.Shared
                 _ImportFileFullPath += '\\';
             _ImportFileFullPath += UploadedFile.FileName;
 
+
+
             if (_ImportFileFullPath != null)
             {
+                System.IO.File.AppendAllText(@"log.txt", $"filename {_ImportFileFullPath}" + Environment.NewLine);
                 try
                 {
                     using (var stream = new FileStream(_ImportFileFullPath, FileMode.Create))
@@ -347,6 +469,7 @@ namespace MRIImport.Pages.Shared
             }
             else
             {
+                _logger.Information("filenme is null");
                 ErrorMessage = "Can not read import file path";
                 MoreInfoSource = "Journal.cshtml.cs.SaveFile()";
                 MoreInfoMessage = "appsettings.json file is missing AppSettings\\FileSavePath key.";

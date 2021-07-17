@@ -16,6 +16,9 @@ namespace MRIImport.Models
 
         [BindProperty]
         public string ErrorMessage { get; set; }
+       
+        [BindProperty]
+        public string ProgressMessage { get; set; }
 
         [BindProperty]
         public string StatusMessage { get; set; }

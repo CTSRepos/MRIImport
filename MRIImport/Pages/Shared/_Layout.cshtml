@@ -26,8 +26,6 @@
         </symbol>
     </svg>
 
-    <!-- Import Progress-->
-    <div id="Progress"></div>
 
     <!-- Error Alert-->
     <div class="alert alert-danger alert-dismissible fade show" id="alert-error" role="alert" @(Model.ErrorMessage == null || Model.ErrorMessage.Length == 0 ? "hidden" : "")>
@@ -57,16 +55,17 @@
                     <h5 class="modal-title" id="exampleModalLabel">More Information</h5>
                 </div>
                 <div class="modal-body">
+                    <strong>Server:</strong><br on />@Model.ServerInfo<br /><br />
                     <strong>Source:</strong><br />@Model.MoreInfoSource<br /><br />
                     <strong>Message:</strong><br />@Model.MoreInfoMessage<br /><br />
                     @if (Model.MoreInfoData != null && Model.MoreInfoData != "")
                     {
-                        <strong>Data:</strong><br />
-                        <textarea style="height:100px;max-height:100px; width:95%" rows="5">@Model.MoreInfoData</textarea>
+                    <strong>Data:</strong><br />
+                    <textarea style="height:100px;max-height:100px; width:95%" rows="5">@Model.MoreInfoData</textarea>
                     }
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
                 </div>
             </div>
         </div>
@@ -117,12 +116,12 @@
                 <tbody>
                     @if (Model.ErrorLog != null && Model.ErrorLog.Count > 0)
                     {
-                        @foreach (var e in Model.ErrorLog)
+                    @foreach (var e in Model.ErrorLog)
                         {
-                            <tr>
-                                <td width="10%">@e.LineNumber</td>
-                                <td>@e.Message</td>
-                            </tr>
+                    <tr>
+                        <td width="10%">@e.LineNumber</td>
+                        <td>@e.Message</td>
+                    </tr>
                         }
                     }
                 </tbody>

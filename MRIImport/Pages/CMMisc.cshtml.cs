@@ -51,6 +51,8 @@ namespace MRIImport.Pages
         {
             Db = Request.Query["db"].ToString();
             UserId = Request.Query["UserId"].ToString();
+
+            ServerInfo = $"{System.Net.Dns.GetHostName()}";
         }
 
         public void OnPost()
@@ -58,20 +60,75 @@ namespace MRIImport.Pages
             bool status = true;
             var stopwatch = new Stopwatch();
             int RowCount = 0;
+            string batchdate = "";
+            string batchdescrptn = "";
+
             ErrorLog = new List<ErrorLog>();
+
+            ServerInfo = $"{System.Net.Dns.GetHostName()}";
 
             stopwatch.Start();
 
-            Db = Request.Query["db"].ToString();
-            ConnectionString = Configuration.GetConnectionString(Db);
-            if (ConnectionString == "")
-                ConnectionString = Configuration.GetConnectionString("DEFAULT");
-            UserId = Request.Query["UserId"].ToString();
+            try
+            {
+                Db = Request.Query["db"].ToString();
+                ConnectionString = Configuration.GetConnectionString(Db);
+                if (ConnectionString == "")
+                    ConnectionString = Configuration.GetConnectionString("DEFAULT");
+                UserId = Request.Query["UserId"].ToString();
+                batchdate = Request.Form["batch-date"];
+                batchdescrptn = Request.Form["batch-desc"];
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error getting form values {ex}", ex);
+                ErrorMessage = "Error getting form values";
+                MoreInfoSource = "OnPost()";
+                MoreInfoMessage = ex.ToString();
+                status = false;
+            }
 
-            _MRIDB = new MRIDB(ConnectionString, _logger);
-            _XLSDB = new XLSDB(_logger);
 
-            status = SaveFile();
+            try
+            {
+                _MRIDB = new MRIDB(ConnectionString, _logger);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("error creating MRIDB", ex);
+                ErrorMessage = "Error creating MRIDB;";
+                MoreInfoSource = "OnPost()";
+                MoreInfoMessage = ex.ToString();
+                status = false;
+            }
+
+            try
+            {
+                _XLSDB = new XLSDB(_logger);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error creating XLSDB", ex);
+                ErrorMessage = "Error creating XLSDB";
+                MoreInfoSource = "OnPost()";
+                MoreInfoMessage = ex.ToString();
+                status = false;
+            }
+
+            try
+            {
+                status = SaveFile();
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error saving files", ex);
+                ErrorMessage = "Error saving file";
+                MoreInfoSource = "OnPost()";
+                MoreInfoMessage = ex.ToString();
+                status = false;
+            }
+
+
 
             if (status)
             {
@@ -187,7 +244,30 @@ namespace MRIImport.Pages
                 }
             }
 
+            if(status)
+            {
+                status = _MRIDB.UploadCMBatch(_CMMiscList, UserId, batchdate, batchdescrptn);
+                stopwatch.Stop();
+                if (status)
+                {
+                    StatusMessage = _MRIDB.LastActionMessage;
+                    MoreInfoMessage = $"{RowCount} records inserted in {stopwatch.ElapsedMilliseconds / 1000} seconds.";
+                }
+                else
+                {
+                    ErrorMessage = _MRIDB.LastActionMessage;
+                    MoreInfoMessage = _MRIDB.MoreInfoMessage;
+                    MoreInfoData = _MRIDB.MoreInfoData;
+                    MoreInfoSource = _MRIDB.MoreInfoSource;
+                    status = false;
+                }
+            }
+            else
+            {
+                stopwatch.Stop();
+            }
         }
+
         private bool SaveFile()
         {
             bool status = true;

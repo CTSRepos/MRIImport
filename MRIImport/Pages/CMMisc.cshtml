@@ -16,23 +16,23 @@
             enable = false;
 
         if (enable == true)
-            document.getElementById("btn-submit").disabled = false;
+            document.getElementById("btn1").disabled = false;
         else
-            document.getElementById("btn-submit").disabled = true;
+            document.getElementById("btn1").disabled = true;
     }
 </script>
 
 <div class="row g-3" style="margin-top:20px;">
     <div class="col-md-6">
         <label for="batch-desc" class="form-label">Batch Description</label>
-        <input type="text" class="form-control" id="batch-desc" onblur="validateform()">
+        <input type="text" class="form-control" id="batch-desc" name ="batch-desc" onblur="validateform()">
     </div>
 </div>
 
 <div class="row g-3">
     <div class="col-md-6">
         <label for="batch-date" class="form-label">Batch Date</label>
-        <input type="date" class="form-control" id="batch-date" onblur="validateform()">
+        <input type="date" class="form-control" id="batch-date" name = "batch-date" onblur="validateform()">
     </div>
 </div>
 

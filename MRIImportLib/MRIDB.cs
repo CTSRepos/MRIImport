@@ -240,6 +240,7 @@ namespace MRILib
             return list;
         }
 
+
         public List<MRILease> GetMRILeaseList()
         {
             _logger.Information("GetMRILeaseList()");
@@ -253,7 +254,7 @@ namespace MRILib
                                     ,RTRIM(LEASID) LEASID
                                     ,RTRIM(OCCPNAME) OCCPNAME
                                     ,RTRIM(MOCCPID) MOCCPID
-                                    ,RTRIM(OCPSTAT) OCCPSTAT
+                                    ,RTRIM(OCCPSTAT) OCCPSTAT
                                     FROM LEAS (NOLOCK) 
                                     ORDER BY BLDGID,LEASID").ToList();
             }
@@ -266,6 +267,162 @@ namespace MRILib
             }
 
             return list;
+        }
+
+        public bool UploadCMBatch(List<MRICMMisc> data, string userId, string batchdate, string descrptn)
+        {
+            _logger.Information("UploadJournal()");
+            bool status = true;
+            string sql = "";
+            int rowno = 1;
+            int mriseq = 0;
+            int reflen = 0;
+            string cmbatchid = "";
+            //Get LastUsed from MRISEQ
+            try
+            {
+                mriseq = _cn.Query<int>("select lastused from mriseq where seqid='CMBATCH'").FirstOrDefault();
+            }
+            catch (SqlException ex)
+            {
+                status = false;
+                LastActionMessage = $"Can not get CMBATCH sequence number from MRISEQ";
+                LastActionSucessFul = false;
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "MRIDB.UploadJOurnal()";
+            }
+
+            //Get the Len of CMBTCH.CMBATCHID
+            if (status)
+            {
+                try
+                {
+                    reflen = _cn.Query<int>("select FLDLENGTH from MRIField where tablename='CMBTCH' and FIELDNAME = 'CMBATCHID'").FirstOrDefault();
+                }
+                catch (SqlException ex)
+                {
+                    status = false;
+                    LastActionMessage = $"Can not get CMBATCHID sequence number from MRISEQ";
+                    LastActionSucessFul = false;
+                    MoreInfoMessage = ex.Message;
+                    MoreInfoSource = "MRIDB.UploadJOurnal()";
+                }
+            }
+
+            //insert the records
+            if (status)
+            {
+                using (_cn)
+                {
+
+                    //Open the database
+                    try
+                    {
+                        _cn.Open();
+                    }
+                    catch (SqlException ex)
+                    {
+                        status = false;
+                        LastActionMessage = $"Error connecting to the database.";
+                        LastActionSucessFul = false;
+                        MoreInfoMessage = ex.Message;
+                        MoreInfoSource = "MRIDB.UploadJOurnal()";
+                    }
+
+
+                    using (var transaction = _cn.BeginTransaction())
+                    {
+                        try
+                        {
+
+
+                            //create the batch header record
+                            cmbatchid = (mriseq + 1).ToString().PadRight(reflen, '0');
+                            sql = @"INSERT INTO CMBTCH 
+                                    (CMBATCHID,TYPE,STATUS,BATCHDATE,DESCRPTN,CONTENT,INPROGRESS,JOBCOST)
+                                    VALUES (@P1,@P2,@P3,@P4,@P5,@P6,@P7,@P8)";
+
+                            _cn.Execute(sql, new
+                            {
+                                P1 = cmbatchid
+                                ,
+                                P2 = "N"
+                                ,
+                                P3 = "O"
+                                ,
+                                P4 = batchdate
+                                ,
+                                P5 = descrptn
+                                ,
+                                P6 = "N"
+                                ,
+                                P7 = "N"
+                                ,
+                                P8 = "N"
+                            }
+                                , transaction);
+
+                            _cn.Execute($"UPDATE MRISEQ SET LASTUSED = @P1 WHERE SEQID='CMBATCH'", new { P1 = Convert.ToInt32(cmbatchid) }, transaction);
+
+                            foreach (var q in data)
+                            {
+                                rowno++;
+
+                                sql = @"INSERT INTO CMMISC (CMBATCHID,ITEM,BLDGID,LEASID,TRANDATE,INCCAT,SRCCODE,DESCRPTN,TRANAMT,DEPARTMENT,POSTORDER)
+                                       VALUES (@P01,@P02,@P03,@P04,@P05,@P06,@P07,@P08,@P09,@P10,@P11)";
+
+
+                                _cn.Execute(sql, new
+                                {
+                                    P01 = cmbatchid
+                                                        ,
+                                    P02 = q.ITEM
+                                                        ,
+                                    P03 = q.BLDGID
+                                                        ,
+                                    P04 = q.LEASID
+                                                        ,
+                                    P05 = q.TRANDATE
+                                                        ,
+                                    P06 = q.INCCAT
+                                                        ,
+                                    P07 = q.SRCCODE
+                                                        ,
+                                    p08 = q.DESCRPTN
+                                                        ,
+                                    p09 = q.TRANAMT
+                                                        ,
+                                    p10 = "@"
+                                                        ,
+                                    p11 = q.ITEM
+                                }, transaction);
+                            }
+
+                            transaction.Commit();
+                            LastActionSucessFul = true;
+                            LastActionMessage = $"{data.Count} rows imported into unposted batch {cmbatchid}";
+                        }
+                        catch (SqlException ex)
+                        {
+                            transaction.Rollback();
+                            status = false;
+                            if (ex.Message.IndexOf("Violation of PRIMARY KEY constraint") >= 0)
+                                LastActionMessage = $"File not Imported: Row {rowno} could not be saved beacuse it already exists";
+                            else
+                                LastActionMessage = $"File not Imported: Error saving row {rowno}";
+                            LastActionSucessFul = false;
+                            MoreInfoMessage = ex.Message;
+                            MoreInfoSource = "MRIDB.UploadJOurnal()";
+                            MoreInfoData = sql;
+                        }
+
+
+                    }
+
+                }
+            }
+
+            return status;
         }
 
         public bool UploadBudget(List<MRIBudget> data, string UserId, bool updateBudget)
@@ -300,7 +457,7 @@ namespace MRILib
                                         AND BASIS=@BASIS
                                         AND BUDTYPE=@BUDTYPE;");
 
-                    }                 
+                    }
                     int x = 0;
                     query.Append($"INSERT INTO {data[0].TableName} (");
                     foreach (var a in data[i].GetType().GetProperties())
@@ -363,7 +520,7 @@ namespace MRILib
                                 _cn.Execute(sql, q, transaction);
                             }
 
-    
+
                             transaction.Commit();
                             LastActionSucessFul = true;
                             LastActionMessage = $"{data.Count} rows imported. ";

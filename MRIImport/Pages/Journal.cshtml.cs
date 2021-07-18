@@ -43,6 +43,8 @@ namespace MRIImport.Pages.Shared
             LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
             _logger.Information("Creating JournalModel");
 
+            ServerInfo = $"{System.Net.Dns.GetHostName()}";
+
         }
 
 
@@ -60,14 +62,17 @@ namespace MRIImport.Pages.Shared
             LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
             _logger.Information("Entering OnPost()");
             System.IO.File.AppendAllText("log.txt", "Entering OnPost()" + Environment.NewLine);
+            var logfile = @"Logs\logs.txt";
 
             bool status = true;
             var stopwatch = new Stopwatch();
             int RowCount = 0;
             ErrorLog = new List<ErrorLog>();
 
+            ServerInfo = $"{System.Net.Dns.GetHostName()}";
+
             _logger.Information("Entering OnPost()");
-            System.IO.File.AppendAllText("log.txt", "Entering OnPost() 2" + Environment.NewLine);
+            System.IO.File.AppendAllText(logfile, "Entering OnPost()" + Environment.NewLine);
 
 
             stopwatch.Start();
@@ -80,7 +85,7 @@ namespace MRIImport.Pages.Shared
                 UserId = Request.Query["UserId"].ToString();
 
                 _logger.Information("Onget()   query={r}   DB={d}    UserId={u}", Request.QueryString, Db, UserId);
-                System.IO.File.AppendAllText("log.txt", "Entering OnPost() 3" + Environment.NewLine);
+                System.IO.File.AppendAllText(logfile, "Getting variables" + Environment.NewLine);
             }
             catch (Exception ex)
             {
@@ -89,14 +94,13 @@ namespace MRIImport.Pages.Shared
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
-
             }
 
 
             status = SaveFile();
 
             _logger.Information("Entering OnPost()");
-            System.IO.File.AppendAllText("log.txt", "Entering OnPost() 4" + Environment.NewLine);
+            System.IO.File.AppendAllText(logfile, "File Saved" + Environment.NewLine);
 
             try
             {
@@ -111,6 +115,7 @@ namespace MRIImport.Pages.Shared
                 status = false;
 
             }
+            System.IO.File.AppendAllText(logfile, "Created MRIDB" + Environment.NewLine);
 
             try
             {
@@ -124,6 +129,7 @@ namespace MRIImport.Pages.Shared
                 MoreInfoMessage = ex.ToString();
                 status = false;
             }
+            System.IO.File.AppendAllText(logfile, "Created XLSDB" + Environment.NewLine);
 
             if (status)
             {

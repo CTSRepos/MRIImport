@@ -40,7 +40,7 @@ namespace MRIImport.Pages
             ConnectionString = "";
 
             _logger = new LoggerConfiguration()
-            .WriteTo.File("Logs/log.txt")
+            .WriteTo.File("/Logs/log.txt")
             .Enrich.FromLogContext()
             .CreateLogger();
 
@@ -55,6 +55,8 @@ namespace MRIImport.Pages
             Db = Request.Query["db"].ToString();
             UserId = Request.Query["UserId"].ToString();
             _logger.Information("Onget()   query={r}   DB={d}    UserId={u}", Request.QueryString, Db, UserId);
+
+            ServerInfo = $"{System.Net.Dns.GetHostName()}";
         }
 
         public void OnPost()
@@ -66,10 +68,14 @@ namespace MRIImport.Pages
             bool updateBudget = Request.Form["updateBudget"] == "on" ? true : false;
             var stopwatch = new Stopwatch();
             int RowCount = 0;
+            var logfile = @"Logs\logs.txt";
+
             ErrorLog = new List<ErrorLog>();
+            
+            ServerInfo = $"{System.Net.Dns.GetHostName()}";
 
             _logger.Information("Entering OnPost()");
-            System.IO.File.AppendAllText("log.txt", "Entering OnPost() 2" + Environment.NewLine);
+            System.IO.File.AppendAllText(logfile, "Entering OnPost()" + Environment.NewLine);
 
 
             stopwatch.Start();
@@ -82,7 +88,7 @@ namespace MRIImport.Pages
                 UserId = Request.Query["UserId"].ToString();
 
                 _logger.Information("Onget()   query={r}   DB={d}    UserId={u}", Request.QueryString, Db, UserId);
-                System.IO.File.AppendAllText("log.txt", "Entering OnPost() 3" + Environment.NewLine);
+                System.IO.File.AppendAllText(logfile, "getting variables" + Environment.NewLine);
             }
             catch (Exception ex)
             {
@@ -94,13 +100,13 @@ namespace MRIImport.Pages
 
             }
 
-
+            System.IO.File.AppendAllText(logfile, "saving file" + Environment.NewLine);
             status = SaveFile();
 
             _logger.Information("Entering OnPost()");
-            System.IO.File.AppendAllText("log.txt", "Entering OnPost() 4" + Environment.NewLine);
 
 
+            System.IO.File.AppendAllText(logfile, "creating MRIDB" + Environment.NewLine);
             try
             {
                 _MRIDB = new MRIDB(ConnectionString, _logger);
@@ -115,6 +121,7 @@ namespace MRIImport.Pages
 
             }
 
+            System.IO.File.AppendAllText(logfile, "creating XLSDB" + Environment.NewLine);
             try
             {
                 _XLSDB = new XLSDB(_logger);
@@ -128,6 +135,7 @@ namespace MRIImport.Pages
                 status = false;
             }
 
+            System.IO.File.AppendAllText(logfile, "Importing" + Environment.NewLine);
             if (status)
             {
                 try
@@ -151,6 +159,7 @@ namespace MRIImport.Pages
                 }
             }
 
+            System.IO.File.AppendAllText(logfile, "validating" + Environment.NewLine);
             try
             {
                 if (status)

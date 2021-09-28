@@ -3,18 +3,11 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using CTSCore;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Configuration;
 using MRIImport.Models;
 using MRILib;
 using MRILib.Models;
-using Serilog;
-using Serilog.Context;
-
 namespace MRIImport.Pages
 {
     public class CMMiscModel : ViewModel
@@ -24,7 +17,7 @@ namespace MRIImport.Pages
         List<MRILease> _LeaseList = new List<MRILease>();
         List<MRICMMisc> _CMMiscList = new List<MRICMMisc>();
         List<MRIIncomeCategory> _IncomeCategoryList = new List<MRIIncomeCategory>();
-        ILogger _logger;
+        MRILog _logger = new MRILog();
 
         MRIDB _MRIDB;
         XLSDB _XLSDB;
@@ -33,14 +26,6 @@ namespace MRIImport.Pages
         {
             Configuration = config;
             ConnectionString = "";
-
-            _logger = new LoggerConfiguration()
-            .WriteTo.File("Logs/log.txt")
-            .Enrich.FromLogContext()
-            .CreateLogger();
-
-            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
-            _logger.Information("Creating CMMiscModel");
         }
 
         private string ConnectionString { get; set; }
@@ -49,6 +34,7 @@ namespace MRIImport.Pages
 
         public void OnGet()
         {
+            _logger = new MRILog();
             Db = Request.Query["db"].ToString();
             UserId = Request.Query["UserId"].ToString();
 
@@ -63,6 +49,7 @@ namespace MRIImport.Pages
             string batchdate = "";
             string batchdescrptn = "";
 
+            
             ErrorLog = new List<ErrorLog>();
 
             ServerInfo = $"{System.Net.Dns.GetHostName()}";
@@ -72,16 +59,26 @@ namespace MRIImport.Pages
             try
             {
                 Db = Request.Query["db"].ToString();
+                UserId = Request.Query["UserId"].ToString();
+
+                _logger = new MRILib.MRILog();
+                _logger.Db = Db;
+                _logger.Page = "Budget";
+                _logger.UserId = UserId;
+
+
+                batchdate = Request.Form["batch-date"];
+                batchdescrptn = Request.Form["batch-desc"];
+
                 ConnectionString = Configuration.GetConnectionString(Db);
                 if (ConnectionString == "")
                     ConnectionString = Configuration.GetConnectionString("DEFAULT");
-                UserId = Request.Query["UserId"].ToString();
-                batchdate = Request.Form["batch-date"];
-                batchdescrptn = Request.Form["batch-desc"];
+                
+
             }
             catch (Exception ex)
             {
-                _logger.Error("Error getting form values {ex}", ex);
+                _logger.Error("Error getting form values {ex}", ex.Message);
                 ErrorMessage = "Error getting form values";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
@@ -95,7 +92,7 @@ namespace MRIImport.Pages
             }
             catch (Exception ex)
             {
-                _logger.Error("error creating MRIDB", ex);
+                _logger.Error("error creating MRIDB", ex.Message);
                 ErrorMessage = "Error creating MRIDB;";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
@@ -108,7 +105,7 @@ namespace MRIImport.Pages
             }
             catch (Exception ex)
             {
-                _logger.Error("Error creating XLSDB", ex);
+                _logger.Error("Error creating XLSDB", ex.Message);
                 ErrorMessage = "Error creating XLSDB";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
@@ -121,7 +118,7 @@ namespace MRIImport.Pages
             }
             catch (Exception ex)
             {
-                _logger.Error("Error saving files", ex);
+                _logger.Error("Error saving files", ex.Message);
                 ErrorMessage = "Error saving file";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
@@ -129,63 +126,111 @@ namespace MRIImport.Pages
             }
 
 
-
-            if (status)
+            try
             {
-                _CMMiscList.Clear();
-                XLSDBData = _XLSDB.ReadImportFile(_ImportFileFullPath, new MRICMMisc());
-                if (!XLSDBData.LastActionSucessFul)
+                if (status)
                 {
-                    ErrorMessage = XLSDBData.LastActionMessage;
-                    MoreInfoSource = XLSDBData.MoreInfoSource;
-                    MoreInfoMessage = XLSDBData.MoreInfoMessage;
-                    status = false;
+                    _CMMiscList.Clear();
+                    XLSDBData = _XLSDB.ReadImportFile(_ImportFileFullPath, new MRICMMisc());
+                    if (!XLSDBData.LastActionSucessFul)
+                    {
+                        ErrorMessage = XLSDBData.LastActionMessage;
+                        MoreInfoSource = XLSDBData.MoreInfoSource;
+                        MoreInfoMessage = XLSDBData.MoreInfoMessage;
+                        status = false;
+                    }
                 }
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error saving files", ex.Message);
+                ErrorMessage = "Error saving file";
+                MoreInfoSource = "OnPost()";
+                MoreInfoMessage = ex.ToString();
+                status = false;
             }
 
             if (status)
             {
+                _CMMiscList = new List<MRICMMisc>();
                 foreach (var i in XLSDBData.XLSData)
                 {
-                    RowCount++;
-                    _CMMiscList.Add((MRICMMisc)i);
+                    MRICMMisc j = new MRICMMisc();
+                    j = (MRICMMisc)i;
+                    if (!j.BLDGID.IsNullOrEmpty() && !j.LEASID.IsNullOrEmpty()  && !j.INCCAT.IsNullOrEmpty())
+                    {
+                        _CMMiscList.Add(j);
+                    }
                 }
             }
 
-            if (status)
+            try
             {
-                _BuildingList = _MRIDB.GetMRIBuildingList();
-                status = _MRIDB.LastActionSucessFul;
-                if (!status)
+                if (status)
                 {
-                    ErrorMessage = _MRIDB.LastActionMessage;
-                    MoreInfoSource = _MRIDB.MoreInfoSource;
-                    MoreInfoMessage = _MRIDB.MoreInfoMessage;
+                    _BuildingList = _MRIDB.GetMRIBuildingList();
+                    status = _MRIDB.LastActionSucessFul;
+                    if (!status)
+                    {
+                        ErrorMessage = _MRIDB.LastActionMessage;
+                        MoreInfoSource = _MRIDB.MoreInfoSource;
+                        MoreInfoMessage = _MRIDB.MoreInfoMessage;
+                    }
                 }
             }
-
-            if (status)
+            catch (Exception ex)
             {
-                _LeaseList = _MRIDB.GetMRILeaseList();
-                status = _MRIDB.LastActionSucessFul;
-                if (!status)
-                {
-                    ErrorMessage = _MRIDB.LastActionMessage;
-                    MoreInfoSource = _MRIDB.MoreInfoSource;
-                    MoreInfoMessage = _MRIDB.MoreInfoMessage;
-                }
+                _logger.Error("Error reading building list", ex.Message);
+                ErrorMessage = "error reading building list";
+                MoreInfoSource = "OnPost()";
+                MoreInfoMessage = ex.ToString();
+                status = false;
             }
 
-            if (status)
+            try
             {
-                _IncomeCategoryList = _MRIDB.GetMRIIncomeCategoryList();
-                status = _MRIDB.LastActionSucessFul;
-                if (!status)
+                if (status)
                 {
-                    ErrorMessage = _MRIDB.LastActionMessage;
-                    MoreInfoSource = _MRIDB.MoreInfoSource;
-                    MoreInfoMessage = _MRIDB.MoreInfoMessage;
+                    _LeaseList = _MRIDB.GetMRILeaseList();
+                    status = _MRIDB.LastActionSucessFul;
+                    if (!status)
+                    {
+                        ErrorMessage = _MRIDB.LastActionMessage;
+                        MoreInfoSource = _MRIDB.MoreInfoSource;
+                        MoreInfoMessage = _MRIDB.MoreInfoMessage;
+                    }
                 }
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error reading lease list", ex.Message);
+                ErrorMessage = "error reading lease list";
+                MoreInfoSource = "OnPost()";
+                MoreInfoMessage = ex.ToString();
+                status = false;
+            }
+
+            try
+            {
+                if (status)
+                {
+                    _IncomeCategoryList = _MRIDB.GetMRIIncomeCategoryList();
+                    status = _MRIDB.LastActionSucessFul;
+                    if (!status)
+                    {
+                        ErrorMessage = _MRIDB.LastActionMessage;
+                        MoreInfoSource = _MRIDB.MoreInfoSource;
+                        MoreInfoMessage = _MRIDB.MoreInfoMessage;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Error("Error reading income category list", ex.Message);
+                ErrorMessage = "error reading income category list";
+                MoreInfoSource = "OnPost()";
+                MoreInfoMessage = ex.ToString();
+                status = false;
             }
 
             if (status)

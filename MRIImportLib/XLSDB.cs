@@ -6,8 +6,7 @@ using NPOI.XSSF.UserModel;
 using NPOI.SS.UserModel;
 using System.IO;
 using System.Text;
-using Serilog;
-using Serilog.Context;
+
 
 namespace MRILib
 {
@@ -22,22 +21,20 @@ namespace MRILib
 
     public class XLSDB
     {
-        ILogger _logger;
+        MRILib.MRILog _logger;
         public bool LastActionSucessFul { get; set; }
         public string LastActionMessage { get; set; }
         public string MoreInfoMessage { get; set; }
         public string MoreInfoSource { get; set; }
 
-        public XLSDB(ILogger logger)
+        public XLSDB(MRILib.MRILog logger )
         {
             _logger = logger;
-            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
             _logger.Information("Creating MRIDB");
         }
 
         public XLSDBResult ReadImportFile(string filepath, IMRITable tableType)
         {
-            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
             _logger.Information("ReadImportFile()");
             LastActionSucessFul = true;
             XLSDBResult res = new XLSDBResult();
@@ -56,7 +53,6 @@ namespace MRILib
 
         private List<IMRITable> ReadCSVFile(string filepath, IMRITable tableType)
         {
-            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
             _logger.Information("ReadCSVFile()");
 
             bool status = true;
@@ -78,7 +74,7 @@ namespace MRILib
                 MoreInfoMessage = ex.Message;
                 status = false;
             }
-            if(status)
+            if (status)
             {
                 try
                 {
@@ -101,6 +97,7 @@ namespace MRILib
                         }
                         if (row > 1)
                         {
+
                             list.Add(csvrow);
                             csvrow = (IMRITable)Activator.CreateInstance(tableType.GetType());
                         }
@@ -119,20 +116,22 @@ namespace MRILib
             return list;
         }
 
-        private  List<IMRITable> ReadXLSXFile(string filePath, IMRITable tableType)
+        private List<IMRITable> ReadXLSXFile(string filePath, IMRITable tableType)
         {
-            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
-            _logger.Information("ReadXLSXFile()");
+            
+            _logger.Information($"ReadXLSXFile({filePath})");
 
             List<IMRITable> list = new List<IMRITable>();
-            XSSFWorkbook book;
-            ISheet sheet;
-            bool newrow;
-            IMRITable xlsrow = (IMRITable)Activator.CreateInstance(tableType.GetType());
 
-            Dictionary<int, string> heading = new Dictionary<int, string>();
             try
             {
+                XSSFWorkbook book;
+                ISheet sheet;
+                bool newrow;
+                IMRITable xlsrow = (IMRITable)Activator.CreateInstance(tableType.GetType());
+
+                Dictionary<int, string> heading = new Dictionary<int, string>();
+
                 using (FileStream file = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 {
                     book = new XSSFWorkbook(file);
@@ -143,7 +142,6 @@ namespace MRILib
                     }
 
                 }
-
 
                 for (int row = 0; row <= sheet.LastRowNum; row++)
                 {
@@ -156,12 +154,19 @@ namespace MRILib
                             heading.Add(col, sheet.GetRow(row).GetCell(col).ToString().Trim().ToUpper());
                         }
 
-                        if (row > 0 && sheet.GetRow(row).GetCell(col) != null && !sheet.GetRow(row).GetCell(col).ToString().Trim().IsNullOrEmpty())
+                        if (row > 0 && sheet.GetRow(row) != null && sheet.GetRow(row).GetCell(col) != null && !sheet.GetRow(row).GetCell(col).ToString().Trim().IsNullOrEmpty())
                         {
                             if (newrow)
                             {
-                                xlsrow.LineNumber = row + 1;
-                                xlsrow.SetProperty(heading[col], sheet.GetRow(row).GetCell(col).ToString().Trim());
+                                try
+                                {
+                                    xlsrow.LineNumber = row + 1;
+                                    xlsrow.SetProperty(heading[col], sheet.GetRow(row).GetCell(col).ToString().Trim());
+                                }
+                                catch (Exception ex)
+                                {
+                                    _logger.Information($"Cound not set field {heading[col]} to {sheet.GetRow(row).GetCell(col).ToString().Trim()}");
+                                }
                             }
                         }
                     }
@@ -175,7 +180,7 @@ namespace MRILib
             catch (Exception ex)
             {
                 LastActionSucessFul = false;
-                LastActionMessage= "Could not read file.";
+                LastActionMessage = "Could not read file.";
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "XLSDB.ReadXLSXFile()";
             }

@@ -5,8 +5,6 @@ using Dapper;
 using Microsoft.Data.SqlClient;
 using System.Linq;
 using System.Text;
-using Serilog;
-using Serilog.Context;
 
 namespace MRILib
 {
@@ -19,32 +17,35 @@ namespace MRILib
         public string MoreInfoMessage { get; set; }
         public string MoreInfoSource { get; set; }
         public string MoreInfoData { get; set; }
-        private ILogger _logger { get; set; }
-        public MRIDB(string ConnectionString, ILogger logger)
+        private MRILib.MRILog _logger { get; set; }
+        public MRIDB(string ConnectionString, MRILib.MRILog logger)
         {
 
             _ConnectionString = ConnectionString;
             _cn = new SqlConnection(_ConnectionString);
             _logger = logger;
-            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            
             _logger.Information("Creating MRIDB");
         }
 
         public List<MRIEntity> GetMRIEntityList()
         {
-            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            
             _logger.Information("GetMRIEntityList()");
             LastActionSucessFul = true;
             LastActionMessage = null;
             List<MRIEntity> list = new List<MRIEntity>();
-            try
-            {
-                list = _cn.Query<MRIEntity>(@"SELECT 
+            string sql = @"SELECT 
                                     RTRIM(ENTITYID) ENTITYID
                                     ,RTRIM(NAME) NAME
                                     ,CURPED
                                     FROM ENTITY (NOLOCK) 
-                                    ORDER BY ENTITYID").ToList();
+                                    ORDER BY ENTITYID";
+
+            try
+            {
+
+                list = _cn.Query<MRIEntity>(sql).ToList();
             }
             catch (SqlException ex)
             {
@@ -52,8 +53,9 @@ namespace MRILib
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "MRIDB.GetMRIEntityList()";
                 LastActionSucessFul = false;
+                _logger.Error(ex.Message, sql);
             }
-
+            _logger.Information("Leaving GetMRIEntityList()");
             return list;
         }
 
@@ -62,11 +64,8 @@ namespace MRILib
             _logger.Information("GetMRIAccountList()");
             LastActionSucessFul = true;
             LastActionMessage = null;
-            List<MRIGLAccount> list = new List<MRIGLAccount>();
-            try
-            {
-                list = _cn.Query<MRIGLAccount>(@"SELECT 
-                                    RTRIM(ACCTNUM) ACCTNUM
+            var sql = @"SELECT 
+                                    UPPER(RTRIM(ACCTNUM)) ACCTNUM
                                     ,RTRIM(ACCTNAME) ACCTNAME
                                     ,ISNULL(ACTIVE,'Y') ACTIVE
                                     ,ISNULL(JCREQ,'N') JCREQ
@@ -74,7 +73,11 @@ namespace MRILib
                                     WHERE 1=1
                                     AND TYPE IN ('B','C','I')
                                     AND ACTIVE='Y' 
-                                    ORDER BY ACCTNUM").ToList();
+                                    ORDER BY ACCTNUM";
+            List<MRIGLAccount> list = new List<MRIGLAccount>();
+            try
+            {
+                list = _cn.Query<MRIGLAccount>(sql).ToList();
             }
             catch (SqlException ex)
             {
@@ -82,7 +85,10 @@ namespace MRILib
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "MRIDB.GetMRIAccountList()";
                 LastActionSucessFul = false;
+                _logger.Error(ex.Message, sql);
             }
+
+            _logger.Information("Leaving GetMRIAccountList()");
 
             return list;
         }
@@ -93,14 +99,14 @@ namespace MRILib
             LastActionSucessFul = true;
             LastActionMessage = null;
             List<MRIDepartment> list = new List<MRIDepartment>();
+            var sql = @"SELECT 
+                        RTRIM(DEPARTMENT) DEPARTMENT
+                        ,RTRIM(DESCRPN) DESCRPN
+                        FROM GDEP 
+                        ORDER BY DEPARTMENT";
             try
             {
-                list = _cn.Query<MRIDepartment>(@"SELECT 
-                                    RTRIM(DEPARTMENT) DEPARTMENT
-                                    ,rtrim(DESCRPN) DESCRPN
-                                    FROM GDEP (NOLOCK) 
-                                    WHERE 1=1
-                                    ORDER BY DEPARTMENT").ToList();
+                list = _cn.Query<MRIDepartment>(sql).ToList();
             }
             catch (SqlException ex)
             {
@@ -108,7 +114,9 @@ namespace MRILib
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "MRIDB.GetMRIDepartmentList()";
                 LastActionSucessFul = false;
+                _logger.Error(ex.Message, sql);
             }
+            _logger.Information("Leaving GetMRIDepartmentList()");
             return list;
         }
 
@@ -134,6 +142,7 @@ namespace MRILib
                 MoreInfoSource = "MRIDB.GetMRIBudgetTypeList()";
                 LastActionSucessFul = false;
             }
+            _logger.Information("Leaving GetMRIBudgetTypeList()");
             return list;
         }
 
@@ -159,6 +168,7 @@ namespace MRILib
                 MoreInfoSource = "MRIDB.GetMRIBasisList()";
                 LastActionSucessFul = false;
             }
+            _logger.Information("Leaving GetMRBasisList()");
             return list;
         }
 
@@ -186,7 +196,7 @@ namespace MRILib
                 MoreInfoSource = "MRIDB.GetMRIJobList()";
                 LastActionSucessFul = false;
             }
-
+            _logger.Information("Leaving GetMRIJobList()");
             return list;
         }
 
@@ -211,7 +221,7 @@ namespace MRILib
                 MoreInfoSource = "MRIDB.GetMRIBuildingList()";
                 LastActionSucessFul = false;
             }
-
+            _logger.Information("Leaving GetMRIBuildingList()");
             return list;
         }
 
@@ -236,7 +246,7 @@ namespace MRILib
                 MoreInfoSource = "MRIDB.GetMRIIncomeCategoryList()";
                 LastActionSucessFul = false;
             }
-
+            _logger.Information("Leaving GetMRIIncomeCategoryList()");
             return list;
         }
 
@@ -265,7 +275,7 @@ namespace MRILib
                 MoreInfoSource = "MRIDB.GetMRILeaseList()";
                 LastActionSucessFul = false;
             }
-
+            _logger.Information("Leaving GetMRILeaseList()");
             return list;
         }
 
@@ -528,6 +538,7 @@ namespace MRILib
                         }
                         catch (SqlException ex)
                         {
+                            sql += Environment.NewLine;
                             transaction.Rollback();
                             status = false;
                             if (ex.Message.IndexOf("Violation of PRIMARY KEY constraint") >= 0)
@@ -677,6 +688,7 @@ namespace MRILib
                                 rowno++;
                                 sql = q.UpdateQuery;
                                 _cn.Execute(sql, q, transaction);
+                                _logger.Information($"Inserted row {rowno}");
                             }
 
                             if (!keepGLRefs)

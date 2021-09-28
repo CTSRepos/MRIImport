@@ -3,17 +3,12 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using CTSCore;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Configuration;
 using MRIImport.Models;
 using MRILib;
 using MRILib.Models;
-using Serilog;
-using Serilog.Context;
+
 
 namespace MRIImport.Pages
 {
@@ -26,7 +21,7 @@ namespace MRIImport.Pages
         List<MRIDepartment> _DepartmentList = new List<MRIDepartment>();
         List<MRIBasis> _BasisList = new List<MRIBasis>();
         List<MRIBudget> _BudgetList = new List<MRIBudget>();
-        Serilog.ILogger _logger;
+        MRILog _logger = new MRILog();
         MRIDB _MRIDB;
         XLSDB _XLSDB;
         XLSDBResult XLSDBData;
@@ -34,48 +29,48 @@ namespace MRIImport.Pages
         private string _ImportFileFullPath { get; set; }
         private IConfiguration Configuration { get; set; }
 
-        public BudgetModel(IConfiguration configuration)
+        public BudgetModel(IConfiguration config)
         {
-            Configuration = configuration;
             ConnectionString = "";
-
-            _logger = new LoggerConfiguration()
-            .WriteTo.File("/Logs/log.txt")
-            .Enrich.FromLogContext()
-            .CreateLogger();
-
-            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
-            _logger.Information("Creating BudgetModel");
-
+            Configuration = config;
         }
 
         public void OnGet()
         {
-            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+
+            _logger = new MRILog();
             Db = Request.Query["db"].ToString();
             UserId = Request.Query["UserId"].ToString();
-            _logger.Information("Onget()   query={r}   DB={d}    UserId={u}", Request.QueryString, Db, UserId);
+            _logger = new MRILib.MRILog();
+            _logger.Db = Db;
+            _logger.Page = "Budget";
+            _logger.UserId = UserId;
+
 
             ServerInfo = $"{System.Net.Dns.GetHostName()}";
         }
 
         public void OnPost()
         {
-            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
-            _logger.Information("Entering OnPost()");
-            System.IO.File.AppendAllText("log.txt", "Entering OnPost()" + Environment.NewLine);
             bool status = true;
             bool updateBudget = Request.Form["updateBudget"] == "on" ? true : false;
             var stopwatch = new Stopwatch();
             int RowCount = 0;
-            var logfile = @"Logs\logs.txt";
+
+            _logger = new MRILog();
+            Db = Request.Query["db"].ToString();
+            UserId = Request.Query["UserId"].ToString();
+
+            _logger = new MRILib.MRILog();
+            _logger.Db = Db;
+            _logger.Page = "Budget";
+            _logger.UserId = UserId;
 
             ErrorLog = new List<ErrorLog>();
             
             ServerInfo = $"{System.Net.Dns.GetHostName()}";
 
             _logger.Information("Entering OnPost()");
-            System.IO.File.AppendAllText(logfile, "Entering OnPost()" + Environment.NewLine);
 
 
             stopwatch.Start();
@@ -87,12 +82,10 @@ namespace MRIImport.Pages
                     ConnectionString = Configuration.GetConnectionString("DEFAULT");
                 UserId = Request.Query["UserId"].ToString();
 
-                _logger.Information("Onget()   query={r}   DB={d}    UserId={u}", Request.QueryString, Db, UserId);
-                System.IO.File.AppendAllText(logfile, "getting variables" + Environment.NewLine);
             }
             catch (Exception ex)
             {
-                _logger.Error("Error getting connection info {ex}", ex);
+                _logger.Error("Error getting connection info", ex.Message);
                 ErrorMessage = "Error getting connection info";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
@@ -100,20 +93,18 @@ namespace MRIImport.Pages
 
             }
 
-            System.IO.File.AppendAllText(logfile, "saving file" + Environment.NewLine);
             status = SaveFile();
 
             _logger.Information("Entering OnPost()");
 
 
-            System.IO.File.AppendAllText(logfile, "creating MRIDB" + Environment.NewLine);
             try
             {
                 _MRIDB = new MRIDB(ConnectionString, _logger);
             }
             catch (Exception ex)
             {
-                _logger.Error("Error creating MRIDB()", ex);
+                _logger.Error("Error creating MRIDB()", ex.Message);
                 ErrorMessage = "Error creating MRIDB()";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
@@ -121,21 +112,20 @@ namespace MRIImport.Pages
 
             }
 
-            System.IO.File.AppendAllText(logfile, "creating XLSDB" + Environment.NewLine);
+
             try
             {
                 _XLSDB = new XLSDB(_logger);
             }
             catch (Exception ex)
             {
-                _logger.Error("Error creating XLSDB()", ex);
+                _logger.Error("Error creating XLSDB()", ex.Message);
                 ErrorMessage = "Error creating XLSDB()";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
             }
 
-            System.IO.File.AppendAllText(logfile, "Importing" + Environment.NewLine);
             if (status)
             {
                 try
@@ -159,15 +149,19 @@ namespace MRIImport.Pages
                 }
             }
 
-            System.IO.File.AppendAllText(logfile, "validating" + Environment.NewLine);
             try
             {
                 if (status)
                 {
+                    _BudgetList = new List<MRIBudget>();
                     foreach (var i in XLSDBData.XLSData)
                     {
-                        RowCount++;
-                        _BudgetList.Add((MRIBudget)i);
+                        MRIBudget j = new MRIBudget();
+                        j = (MRIBudget)i;
+                        if (!j.PERIOD.IsNullOrEmpty() && !j.ENTITYID.IsNullOrEmpty() && !j.ACCTNUM.IsNullOrEmpty())
+                        {
+                            _BudgetList.Add(j);
+                        }
                     }
                 }
             }
@@ -177,6 +171,18 @@ namespace MRIImport.Pages
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "OnPost()";
                 status = false;
+            }
+
+            //make sure the entityid are padded and upper case
+            if(status)
+            {
+                for (int x=0; x<_BudgetList.Count; x++)
+                {
+                    var a = _BudgetList[x];
+                    a.ENTITYID = a.ENTITYID.PadLeft(5, '0');
+                    a.ACCTNUM = a.ACCTNUM.ToUpper();
+                    _BudgetList[x] = a;
+                }
             }
 
             try
@@ -394,7 +400,7 @@ namespace MRIImport.Pages
         private bool SaveFile()
         {
             bool status = true;
-            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            
 
             _logger.Information("Entering Save();");
 

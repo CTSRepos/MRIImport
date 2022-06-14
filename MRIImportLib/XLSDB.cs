@@ -2,11 +2,9 @@
 using System;
 using System.Collections.Generic;
 using CTSCore;
-using NPOI.XSSF.UserModel;
-using NPOI.SS.UserModel;
 using System.IO;
 using System.Text;
-
+using ClosedXML.Excel;
 
 namespace MRILib
 {
@@ -125,55 +123,51 @@ namespace MRILib
 
             try
             {
-                XSSFWorkbook book;
-                ISheet sheet;
-                bool newrow;
                 IMRITable xlsrow = (IMRITable)Activator.CreateInstance(tableType.GetType());
-
                 Dictionary<int, string> heading = new Dictionary<int, string>();
 
                 using (FileStream file = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 {
-                    book = new XSSFWorkbook(file);
-                    sheet = book.GetSheet("IMPORT");
+                    var book = new XLWorkbook(file);
+                    var sheet = book.Worksheet("IMPORT");
                     if (sheet == null)
                     {
-                        sheet = book.GetSheetAt(0);
+                        sheet = book.Worksheet(1);
                     }
 
-                }
 
-                for (int row = 0; row <= sheet.LastRowNum; row++)
-                {
-                    newrow = true;
-                    for (int col = 0; col <= 500; col++)
+                    for (int row = 1; row <= sheet.LastRowUsed().RowNumber(); row++)
                     {
-                        //save the column headers
-                        if (row == 0 && sheet.GetRow(row).GetCell(col) != null && !sheet.GetRow(row).GetCell(col).ToString().Trim().IsNullOrEmpty())
+                        bool newrow = true;
+                        for (int col = 0; col <= 500; col++)
                         {
-                            heading.Add(col, sheet.GetRow(row).GetCell(col).ToString().Trim().ToUpper());
-                        }
-
-                        if (row > 0 && sheet.GetRow(row) != null && sheet.GetRow(row).GetCell(col) != null && !sheet.GetRow(row).GetCell(col).ToString().Trim().IsNullOrEmpty())
-                        {
-                            if (newrow)
+                            //save the column headers
+                            if (row == 1 && sheet.Row(row).Cell(col) != null && !sheet.Row(row).Cell(col).ToString().Trim().IsNullOrEmpty())
                             {
-                                try
+                                heading.Add(col, sheet.Row(row).Cell(col).ToString().Trim().ToUpper());
+                            }
+
+                            if (row > 1 && sheet.Row(row) != null && sheet.Row(row).Cell(col) != null && !sheet.Row(row).Cell(col).ToString().Trim().IsNullOrEmpty())
+                            {
+                                if (newrow)
                                 {
-                                    xlsrow.LineNumber = row + 1;
-                                    xlsrow.SetProperty(heading[col], sheet.GetRow(row).GetCell(col).ToString().Trim());
-                                }
-                                catch (Exception ex)
-                                {
-                                    _logger.Information($"Cound not set field {heading[col]} to {sheet.GetRow(row).GetCell(col).ToString().Trim()}");
+                                    try
+                                    {
+                                        xlsrow.LineNumber = row + 1;
+                                        xlsrow.SetProperty(heading[col], sheet.Row(row).Cell(col).ToString().Trim());
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        _logger.Information($"Cound not set field {heading[col]} to {sheet.Row(row).Cell(col).ToString().Trim()}.  Error={ex.Message}");
+                                    }
                                 }
                             }
                         }
-                    }
-                    if (row != 0)
-                    {
-                        list.Add(xlsrow);
-                        xlsrow = (IMRITable)Activator.CreateInstance(tableType.GetType());
+                        if (row != 0)
+                        {
+                            list.Add(xlsrow);
+                            xlsrow = (IMRITable)Activator.CreateInstance(tableType.GetType());
+                        }
                     }
                 }
             }

@@ -469,7 +469,7 @@ namespace MRIImport.Pages.Shared
                     //check for closed period
                     if (status)
                     {
-                        if (_EntitiyList.Where(a => a.ENTITYID == j.ENTITYID && Convert.ToInt32(a.CURPED) > Convert.ToInt32(j.PERIOD)).Count() > 0)
+                        if (_EntitiyList.Where(a => a.ENTITYID == j.ENTITYID && Convert.ToInt32(a.CURPED) < Convert.ToInt32(j.PERIOD)).Count() > 0)
                         {
                             ErrorMessage = "File not imported due to validation errors.";
                             ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Period {j.PERIOD.Right(2) + "/" + j.PERIOD.Left(4)} is closed." });
@@ -479,8 +479,26 @@ namespace MRIImport.Pages.Shared
                     }
                     else
                     {
-                        _logger.Information($"row...{j.LineNumber} valid Period");
+                        _logger.Information($"row...{j.LineNumber} Open Period");
                     }
+
+                    //check for period>maxperiod
+                    if (status)
+                    {
+                        if (_EntitiyList.Where(a => a.ENTITYID == j.ENTITYID && Convert.ToInt32(a.MAXPD) < Convert.ToInt32(j.PERIOD)).Count() > 0)
+                        {
+                            string maxperiod = _EntitiyList.Where(a => a.ENTITYID == j.ENTITYID).Select(_ => _.MAXPD).FirstOrDefault();
+                            ErrorMessage = "File not imported due to validation errors.";
+                            ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Period {j.PERIOD.Right(2) + "/" + j.PERIOD.Left(4)} is after maximum period {maxperiod.Right(2) + "/" + maxperiod.Left(4)}." });
+                            status = false;
+                            _logger.Information($"row...{j.LineNumber} Period Closed");
+                        }
+                    }
+                    else
+                    {
+                        _logger.Information($"row...{j.LineNumber} Period < Max Period");
+                    }
+
 
 
                     if (status)

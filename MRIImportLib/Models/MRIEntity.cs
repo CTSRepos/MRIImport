@@ -10,5 +10,6 @@ namespace MRILib.Models
         public string ENTITYID { get; set; }
         public string NAME { get; set; }
         public string CURPED { get; set; }
+        public string MAXPD { get; set; }
     }
 }

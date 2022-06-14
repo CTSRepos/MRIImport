@@ -39,6 +39,7 @@ namespace MRILib
                                     RTRIM(ENTITYID) ENTITYID
                                     ,RTRIM(NAME) NAME
                                     ,CURPED
+                                    ,dbo.udf_NewPeriod(curped,isnull(maxopen,4)) MAXPD
                                     FROM ENTITY (NOLOCK) 
                                     ORDER BY ENTITYID";
 

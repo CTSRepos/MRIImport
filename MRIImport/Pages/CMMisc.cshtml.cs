@@ -8,6 +8,9 @@ using Microsoft.Extensions.Configuration;
 using MRIImport.Models;
 using MRILib;
 using MRILib.Models;
+using Serilog.Context;
+using Serilog.Core;
+
 namespace MRIImport.Pages
 {
     public class CMMiscModel : ViewModel
@@ -17,13 +20,14 @@ namespace MRIImport.Pages
         List<MRILease> _LeaseList = new List<MRILease>();
         List<MRICMMisc> _CMMiscList = new List<MRICMMisc>();
         List<MRIIncomeCategory> _IncomeCategoryList = new List<MRIIncomeCategory>();
-        MRILog _logger = new MRILog();
 
         MRIDB _MRIDB;
         XLSDB _XLSDB;
         XLSDBResult XLSDBData;
         public CMMiscModel(IConfiguration config)
         {
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Creating CMMiscModel");
             Configuration = config;
             ConnectionString = "";
         }
@@ -34,7 +38,8 @@ namespace MRIImport.Pages
 
         public void OnGet()
         {
-            _logger = new MRILog();
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("OnGet()");
             Db = Request.Query["db"].ToString();
             UserId = Request.Query["UserId"].ToString();
 
@@ -43,6 +48,8 @@ namespace MRIImport.Pages
 
         public void OnPost()
         {
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("OnPost()");
             bool status = true;
             var stopwatch = new Stopwatch();
             int RowCount = 0;
@@ -59,13 +66,7 @@ namespace MRIImport.Pages
             try
             {
                 Db = Request.Query["db"].ToString();
-                UserId = Request.Query["UserId"].ToString();
-
-                _logger = new MRILib.MRILog();
-                _logger.Db = Db;
-                _logger.Page = "Budget";
-                _logger.UserId = UserId;
-
+                UserId = Request.Query["UserId"].ToString();            
 
                 batchdate = Request.Form["batch-date"];
                 batchdescrptn = Request.Form["batch-desc"];
@@ -78,38 +79,41 @@ namespace MRIImport.Pages
             }
             catch (Exception ex)
             {
-                _logger.Error("Error getting form values {ex}", ex.Message);
+                Serilog.Log.Error("Error getting form values {ex}", ex.Message);
                 ErrorMessage = "Error getting form values";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
 
             try
             {
-                _MRIDB = new MRIDB(ConnectionString, _logger);
+                _MRIDB = new MRIDB(ConnectionString);
             }
             catch (Exception ex)
             {
-                _logger.Error("error creating MRIDB", ex.Message);
+                Serilog.Log.Error("error creating MRIDB", ex.Message);
                 ErrorMessage = "Error creating MRIDB;";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             try
             {
-                _XLSDB = new XLSDB(_logger);
+                _XLSDB = new XLSDB(this.SessionID);
             }
             catch (Exception ex)
             {
-                _logger.Error("Error creating XLSDB", ex.Message);
+                Serilog.Log.Error("Error creating XLSDB", ex.Message);
                 ErrorMessage = "Error creating XLSDB";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             try
@@ -118,11 +122,12 @@ namespace MRIImport.Pages
             }
             catch (Exception ex)
             {
-                _logger.Error("Error saving files", ex.Message);
+                Serilog.Log.Error("Error saving files", ex.Message);
                 ErrorMessage = "Error saving file";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
 
@@ -143,11 +148,12 @@ namespace MRIImport.Pages
             }
             catch (Exception ex)
             {
-                _logger.Error("Error saving files", ex.Message);
+                Serilog.Log.Error("Error saving files", ex.Message);
                 ErrorMessage = "Error saving file";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             if (status)
@@ -180,11 +186,12 @@ namespace MRIImport.Pages
             }
             catch (Exception ex)
             {
-                _logger.Error("Error reading building list", ex.Message);
+                Serilog.Log.Error("Error reading building list", ex.Message);
                 ErrorMessage = "error reading building list";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             try
@@ -203,11 +210,12 @@ namespace MRIImport.Pages
             }
             catch (Exception ex)
             {
-                _logger.Error("Error reading lease list", ex.Message);
+                Serilog.Log.Error("Error reading lease list", ex.Message);
                 ErrorMessage = "error reading lease list";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             try
@@ -226,11 +234,12 @@ namespace MRIImport.Pages
             }
             catch (Exception ex)
             {
-                _logger.Error("Error reading income category list", ex.Message);
+                Serilog.Log.Error("Error reading income category list", ex.Message);
                 ErrorMessage = "error reading income category list";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             if (status)
@@ -315,11 +324,14 @@ namespace MRIImport.Pages
 
         private bool SaveFile()
         {
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
             bool status = true;
             _ImportFileFullPath = Configuration.GetSection("ApplicationSettings").GetValue<string>("FileSavePath");
             if (_ImportFileFullPath.Right(1) != "\\")
                 _ImportFileFullPath += '\\';
             _ImportFileFullPath += UploadedFile.FileName;
+
+            Serilog.Log.Information($"Saving: {_ImportFileFullPath}");
 
             if (_ImportFileFullPath != null)
             {
@@ -336,6 +348,7 @@ namespace MRIImport.Pages
                     MoreInfoSource = "Journal.cshtml.cs.SaveFile()";
                     MoreInfoMessage = ex.Message;
                     status = false;
+                    Serilog.Log.Error(ex.Message);
                 }
             }
             else

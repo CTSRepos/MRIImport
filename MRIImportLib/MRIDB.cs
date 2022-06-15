@@ -5,6 +5,9 @@ using Dapper;
 using Microsoft.Data.SqlClient;
 using System.Linq;
 using System.Text;
+using Serilog;
+using Serilog.Core;
+using Serilog.Context;
 
 namespace MRILib
 {
@@ -17,21 +20,19 @@ namespace MRILib
         public string MoreInfoMessage { get; set; }
         public string MoreInfoSource { get; set; }
         public string MoreInfoData { get; set; }
-        private MRILib.MRILog _logger { get; set; }
-        public MRIDB(string ConnectionString, MRILib.MRILog logger)
+        public MRIDB(string ConnectionString)
         {
 
             _ConnectionString = ConnectionString;
             _cn = new SqlConnection(_ConnectionString);
-            _logger = logger;
-            
-            _logger.Information("Creating MRIDB");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Creating MRIDB");
         }
 
         public List<MRIEntity> GetMRIEntityList()
         {
-            
-            _logger.Information("GetMRIEntityList()");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Getting Entity List");
             LastActionSucessFul = true;
             LastActionMessage = null;
             List<MRIEntity> list = new List<MRIEntity>();
@@ -54,15 +55,16 @@ namespace MRILib
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "MRIDB.GetMRIEntityList()";
                 LastActionSucessFul = false;
-                _logger.Error(ex.Message, sql);
+                Serilog.Log.Error(ex.Message, sql);
             }
-            _logger.Information("Leaving GetMRIEntityList()");
+            Serilog.Log.Information("Leaving GetMRIEntityList()");
             return list;
         }
 
         public List<MRIGLAccount> GetMRIAccountList()
         {
-            _logger.Information("GetMRIAccountList()");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Getting GL Account List");
             LastActionSucessFul = true;
             LastActionMessage = null;
             var sql = @"SELECT 
@@ -86,17 +88,18 @@ namespace MRILib
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "MRIDB.GetMRIAccountList()";
                 LastActionSucessFul = false;
-                _logger.Error(ex.Message, sql);
+                Serilog.Log.Error(ex.Message, sql);
             }
 
-            _logger.Information("Leaving GetMRIAccountList()");
+            Serilog.Log.Information("Leaving GetMRIAccountList()");
 
             return list;
         }
 
         public List<MRIDepartment> GetMRIDepartmentList()
         {
-            _logger.Information("GetMRIDepartmentList()");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Getting Department List");
             LastActionSucessFul = true;
             LastActionMessage = null;
             List<MRIDepartment> list = new List<MRIDepartment>();
@@ -115,15 +118,16 @@ namespace MRILib
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "MRIDB.GetMRIDepartmentList()";
                 LastActionSucessFul = false;
-                _logger.Error(ex.Message, sql);
+                Serilog.Log.Error(ex.Message, sql);
             }
-            _logger.Information("Leaving GetMRIDepartmentList()");
+            Serilog.Log.Information("Leaving GetMRIDepartmentList()");
             return list;
         }
 
         public List<MRIBudgetType> GetMRIBudgetTypeList()
         {
-            _logger.Information("GetMRIBudgetTypeList()");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Getting Budget Type");
             LastActionSucessFul = true;
             LastActionMessage = null;
             List<MRIBudgetType> list = new List<MRIBudgetType>();
@@ -143,13 +147,14 @@ namespace MRILib
                 MoreInfoSource = "MRIDB.GetMRIBudgetTypeList()";
                 LastActionSucessFul = false;
             }
-            _logger.Information("Leaving GetMRIBudgetTypeList()");
+            Serilog.Log.Information("Leaving GetMRIBudgetTypeList()");
             return list;
         }
 
         public List<MRIBasis> GetMRIBasisList()
         {
-            _logger.Information("GetMRIBasisList()");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Getting Basis List");
             LastActionSucessFul = true;
             LastActionMessage = null;
             List<MRIBasis> list = new List<MRIBasis>();
@@ -169,13 +174,14 @@ namespace MRILib
                 MoreInfoSource = "MRIDB.GetMRIBasisList()";
                 LastActionSucessFul = false;
             }
-            _logger.Information("Leaving GetMRBasisList()");
+            Serilog.Log.Information("Leaving GetMRBasisList()");
             return list;
         }
 
         public List<MRIJob> GetMRIJobLIst()
         {
-            _logger.Information("GetMRIJobList()");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Getting Job List");
             LastActionSucessFul = true;
             LastActionMessage = null;
             List<MRIJob> list = new List<MRIJob>();
@@ -197,13 +203,14 @@ namespace MRILib
                 MoreInfoSource = "MRIDB.GetMRIJobList()";
                 LastActionSucessFul = false;
             }
-            _logger.Information("Leaving GetMRIJobList()");
+            Serilog.Log.Information("Leaving GetMRIJobList()");
             return list;
         }
 
         public List<MRIBuilding> GetMRIBuildingList()
         {
-            _logger.Information("GetMRIBuildingList()");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Getting Building List");
             LastActionSucessFul = true;
             LastActionMessage = null;
             List<MRIBuilding> list = new List<MRIBuilding>();
@@ -222,13 +229,14 @@ namespace MRILib
                 MoreInfoSource = "MRIDB.GetMRIBuildingList()";
                 LastActionSucessFul = false;
             }
-            _logger.Information("Leaving GetMRIBuildingList()");
+            Serilog.Log.Information("Leaving GetMRIBuildingList()");
             return list;
         }
 
         public List<MRIIncomeCategory> GetMRIIncomeCategoryList()
         {
-            _logger.Information("GetMRIIncomeCategoryList()");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Getting Income Category");
             LastActionSucessFul = true;
             LastActionMessage = null;
             List<MRIIncomeCategory> list = new List<MRIIncomeCategory>();
@@ -247,14 +255,15 @@ namespace MRILib
                 MoreInfoSource = "MRIDB.GetMRIIncomeCategoryList()";
                 LastActionSucessFul = false;
             }
-            _logger.Information("Leaving GetMRIIncomeCategoryList()");
+            Serilog.Log.Information("Leaving GetMRIIncomeCategoryList()");
             return list;
         }
 
 
         public List<MRILease> GetMRILeaseList()
         {
-            _logger.Information("GetMRILeaseList()");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Geting Lease List");
             LastActionSucessFul = true;
             LastActionMessage = null;
             List<MRILease> list = new List<MRILease>();
@@ -276,13 +285,14 @@ namespace MRILib
                 MoreInfoSource = "MRIDB.GetMRILeaseList()";
                 LastActionSucessFul = false;
             }
-            _logger.Information("Leaving GetMRILeaseList()");
+            Serilog.Log.Information("Leaving GetMRILeaseList()");
             return list;
         }
 
         public bool UploadCMBatch(List<MRICMMisc> data, string userId, string batchdate, string descrptn)
         {
-            _logger.Information("UploadJournal()");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Uploading CM Batch");
             bool status = true;
             string sql = "";
             int rowno = 1;
@@ -425,6 +435,7 @@ namespace MRILib
                             MoreInfoMessage = ex.Message;
                             MoreInfoSource = "MRIDB.UploadJOurnal()";
                             MoreInfoData = sql;
+                            Serilog.Log.Error(ex.Message+"\n"+sql);
                         }
 
 
@@ -438,7 +449,8 @@ namespace MRILib
 
         public bool UploadBudget(List<MRIBudget> data, string UserId, bool updateBudget)
         {
-            _logger.Information("UploadJournal()");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Uploading Budget");
             bool status = true;
             string sql = "";
             int rowno = 1;
@@ -518,6 +530,7 @@ namespace MRILib
                         LastActionSucessFul = false;
                         MoreInfoMessage = ex.Message;
                         MoreInfoSource = "MRIDB.UploadBudget()";
+                        Serilog.Log.Error(ex.Message);
                     }
 
                     using (var transaction = _cn.BeginTransaction())
@@ -550,6 +563,7 @@ namespace MRILib
                             MoreInfoMessage = ex.Message;
                             MoreInfoSource = "MRIDB.UploadJOurnal()";
                             MoreInfoData = sql;
+                            Serilog.Log.Error(ex.Message + "\n" + sql);
                         }
                     }
                 }
@@ -559,7 +573,8 @@ namespace MRILib
         }
         public bool UploadJournal(List<MRIJournal> data, string UserId, bool keepGLRefs)
         {
-            _logger.Information("UploadJournal()");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Uploading Journal");
             bool status = true;
             string sql = "";
             string starting_ref = "0";
@@ -579,6 +594,7 @@ namespace MRILib
                 LastActionSucessFul = false;
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "MRIDB.UploadJOurnal()";
+                Serilog.Log.Error(ex.Message);
             }
 
             //Get the Len of JOURNAL.REF
@@ -596,6 +612,7 @@ namespace MRILib
                     LastActionSucessFul = false;
                     MoreInfoMessage = ex.Message;
                     MoreInfoSource = "MRIDB.UploadJOurnal()";
+                    Serilog.Log.Error(ex.Message);
                 }
             }
 
@@ -678,6 +695,7 @@ namespace MRILib
                         LastActionSucessFul = false;
                         MoreInfoMessage = ex.Message;
                         MoreInfoSource = "MRIDB.UploadJOurnal()";
+                        Serilog.Log.Error(ex.Message);
                     }
 
                     using (var transaction = _cn.BeginTransaction())
@@ -689,7 +707,7 @@ namespace MRILib
                                 rowno++;
                                 sql = q.UpdateQuery;
                                 _cn.Execute(sql, q, transaction);
-                                _logger.Information($"Inserted row {rowno}");
+                                Serilog.Log.Information($"Inserted row {rowno}");
                             }
 
                             if (!keepGLRefs)
@@ -713,6 +731,7 @@ namespace MRILib
                             MoreInfoMessage = ex.Message;
                             MoreInfoSource = "MRIDB.UploadJOurnal()";
                             MoreInfoData = sql;
+                            Serilog.Log.Error(ex.Message + "\n" + sql);
                         }
                     }
                 }

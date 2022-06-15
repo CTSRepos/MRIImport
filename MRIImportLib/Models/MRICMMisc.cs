@@ -8,7 +8,7 @@ namespace MRILib.Models
         public string TableName { get { return "CMMISC"; } }
         public int LineNumber { get; set; }
         public string UpdateQuery { get; set; }
-        public void SetProperty(string propertyName, string value)
+        public void SetProperty(string propertyName, string value, int row, int col)
         {
             Type myType = typeof(MRICMMisc);
             PropertyInfo myPropInfo = myType.GetProperty(propertyName);

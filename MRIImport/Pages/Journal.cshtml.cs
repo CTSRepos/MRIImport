@@ -8,6 +8,8 @@ using MRILib;
 using MRILib.Models;
 using MRIImport.Models;
 using CTSCore;
+using Serilog.Core;
+using Serilog.Context;
 
 namespace MRIImport.Pages.Shared
 {
@@ -22,13 +24,19 @@ namespace MRIImport.Pages.Shared
         MRIDB _MRIDB;
         XLSDB _XLSDB;
         XLSDBResult XLSDBData;
-        MRILib.MRILog _logger = new MRILib.MRILog();
 
         private string ConnectionString { get; set; }
         private string _ImportFileFullPath { get; set; }
         private IConfiguration Configuration { get; set; }
+
         public JournalModel(IConfiguration config)
         {
+            SessionID = Guid.NewGuid().ToString();
+
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            LogContext.PushProperty("Session", this.SessionID);
+
+            Serilog.Log.Information("Creating JournalModel");
 
             Configuration = config;
 
@@ -38,18 +46,21 @@ namespace MRIImport.Pages.Shared
 
             AppVersion = "J-" + DateTime.Now.ToString("yyyy-MM-dd-hh-mm-ss");
 
-
+           
         }
 
         public void OnGet()
         {
             Db = Request.Query["db"].ToString();
             UserId = Request.Query["UserId"].ToString();
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            
         }
 
         public void OnPost()
         {
-
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("OnPost()");
             bool status = true;
             var stopwatch = new Stopwatch();
             int RowCount = 0;
@@ -66,21 +77,20 @@ namespace MRIImport.Pages.Shared
                 if (ConnectionString == "" || ConnectionString == null)
                     ConnectionString = Configuration.GetConnectionString("DEFAULT");
                 UserId = Request.Query["UserId"].ToString();
-                _logger.UserId = UserId;
-                _logger.Page = "Journal";
-                _logger.Db = Db;
 
-                _logger.Information("Connection String:" + ConnectionString.Left(50));
+
+                Serilog.Log.Information("Connection String:" + ConnectionString.Left(50));
 
 
             }
             catch (Exception ex)
             {
-                _logger.Error("Error getting connection info", ex.Message);
+                Serilog.Log.Error("Error getting connection info", ex.Message);
                 ErrorMessage = "Error getting connection info";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
 
@@ -89,31 +99,33 @@ namespace MRIImport.Pages.Shared
 
             try
             {
-                _MRIDB = new MRIDB(ConnectionString, _logger);
-                _logger.Information("_MRIDB Created");
+                _MRIDB = new MRIDB(ConnectionString);
+                Serilog.Log.Information("_MRIDB Created");
             }
             catch (Exception ex)
             {
-                _logger.Error("Error creating MRIDB()", ex.Message);
+                Serilog.Log.Error("Error creating MRIDB()", ex.Message);
                 ErrorMessage = "Error creating MRIDB()";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
+                Serilog.Log.Error(ex.Message);
 
             }
 
             try
             {
-                _XLSDB = new XLSDB(_logger);
-                _logger.Information("_XLSDB Created");
+                _XLSDB = new XLSDB(this.SessionID);
+                Serilog.Log.Information("_XLSDB Created");
             }
             catch (Exception ex)
             {
-                _logger.Error("Error creating XLSDB()", ex.Message);
+                Serilog.Log.Error("Error creating XLSDB()", ex.Message);
                 ErrorMessage = "Error creating XLSDB()";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             if (status)
@@ -127,11 +139,11 @@ namespace MRIImport.Pages.Shared
                         MoreInfoSource = XLSDBData.MoreInfoSource;
                         MoreInfoMessage = XLSDBData.MoreInfoMessage;
                         status = false;
-                        _logger.Error("Error parsing file", XLSDBData.MoreInfoMessage);
+                        Serilog.Log.Error("Error parsing file", XLSDBData.MoreInfoMessage);
                     }
                     else
                     {
-                        _logger.Information($"file parsed");
+                        Serilog.Log.Information($"file parsed");
                     }
 
                 }
@@ -141,7 +153,7 @@ namespace MRIImport.Pages.Shared
                     MoreInfoMessage = ex.Message;
                     MoreInfoSource = "OnPost()";
                     status = false;
-                    _logger.Error("Error saving file", ex.Message);
+                    Serilog.Log.Error("Error saving file", ex.Message);
                 }
             }
 
@@ -155,14 +167,14 @@ namespace MRIImport.Pages.Shared
                         RowCount++;
                         MRIJournal j = new MRIJournal();
                         j = (MRIJournal)i;
-                        _logger.Information($"row:{RowCount} {j.PERIOD} {j.ENTITYID} {j.ACCTNUM}");
+                        Serilog.Log.Information($"row:{RowCount} {j.PERIOD} {j.ENTITYID} {j.ACCTNUM}");
                         if (!j.PERIOD.IsNullOrEmpty() && !j.ENTITYID.IsNullOrEmpty() && !j.ACCTNUM.IsNullOrEmpty())
                         {
                             _JournalList.Add(j);
                         }
                     }
 
-                    _logger.Information($"_JournalList populated with {_JournalList.Count()} records from {XLSDBData.XLSData.Count()}");
+                    Serilog.Log.Information($"_JournalList populated with {_JournalList.Count()} records from {XLSDBData.XLSData.Count()}");
                 }
             }
             catch (Exception ex)
@@ -171,7 +183,7 @@ namespace MRIImport.Pages.Shared
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "OnPost()";
                 status = false;
-                _logger.Error("Error populating _JournalList", ex.Message);
+                Serilog.Log.Error("Error populating _JournalList", ex.Message);
             }
 
             try
@@ -194,6 +206,7 @@ namespace MRIImport.Pages.Shared
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "OnPost()";
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             try
@@ -216,6 +229,7 @@ namespace MRIImport.Pages.Shared
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "OnPost()";
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             try
@@ -238,6 +252,7 @@ namespace MRIImport.Pages.Shared
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "OnPost()";
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
 
@@ -261,6 +276,7 @@ namespace MRIImport.Pages.Shared
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "OnPost()";
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
 
@@ -284,6 +300,7 @@ namespace MRIImport.Pages.Shared
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "OnPost()";
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             //make sure the entityid are padded and upper case
@@ -312,6 +329,7 @@ namespace MRIImport.Pages.Shared
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "OnPost()";
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             if (status)
@@ -319,17 +337,18 @@ namespace MRIImport.Pages.Shared
                 //Validate fields
                 foreach (var j in _JournalList)
                 {
-                    _logger.Information($"validating {UploadedFile.Name} row...{j.LineNumber}");
+                    Serilog.Log.Information($"validating {UploadedFile.Name} row...{j.LineNumber}");
+                    
                     //check for valid account number
                     if (_AccountList.Where(a => a.ACCTNUM == j.ACCTNUM).Count() == 0)
                     {
                         ErrorMessage = "File not imported due to validation errors.";
                         ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Account Number {j.ACCTNUM} is invalid or not active." });
                         status = false;
-                        _logger.Information($"row...{j.LineNumber} invalid Account");
+                        Serilog.Log.Information($"row...{j.LineNumber} invalid Account");
                     }
                     {
-                        _logger.Information($"row...{j.LineNumber} valid Account");
+                        Serilog.Log.Information($"row...{j.LineNumber} valid Account");
                     }
 
                     //check if account requires jobcode
@@ -338,11 +357,11 @@ namespace MRIImport.Pages.Shared
                         ErrorMessage = "File not imported due to validation errors.";
                         ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Job Code required for Account Number {j.ACCTNUM}." });
                         status = false;
-                        _logger.Information($"row...{j.LineNumber} invalid entity/account");
+                        Serilog.Log.Information($"row...{j.LineNumber} invalid entity/account");
                     }
                     else
                     {
-                        _logger.Information($"row...{j.LineNumber} valid Entity/jobcode");
+                        Serilog.Log.Information($"row...{j.LineNumber} valid Entity/jobcode");
                     }
 
                     //check for valid entity
@@ -351,11 +370,11 @@ namespace MRIImport.Pages.Shared
                         ErrorMessage = "File not imported due to validation errors.";
                         ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Entity {j.ENTITYID} is invalid or not active." });
                         status = false;
-                        _logger.Information($"row...{j.LineNumber} invalid Entity");
+                        Serilog.Log.Information($"row...{j.LineNumber} invalid Entity");
                     }
                     else
                     {
-                        _logger.Information($"row...{j.LineNumber} valid Entity");
+                        Serilog.Log.Information($"row...{j.LineNumber} valid Entity");
                     }
 
                     //check for valid jobcode
@@ -366,12 +385,12 @@ namespace MRIImport.Pages.Shared
                             ErrorMessage = "File not imported due to validation errors.";
                             ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"JobCode {j.JOBCODE} is invalid or not active." });
                             status = false;
-                            _logger.Information($"row...{j.LineNumber} invalid jobcode");
+                            Serilog.Log.Information($"row...{j.LineNumber} invalid jobcode");
                         }
                     }
                     else
                     {
-                        _logger.Information($"row...{j.LineNumber} valid jobcode");
+                        Serilog.Log.Information($"row...{j.LineNumber} valid jobcode");
                     }
 
                     //check for valid department
@@ -380,11 +399,11 @@ namespace MRIImport.Pages.Shared
                         ErrorMessage = "File not imported due to validation errors.";
                         ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Department {j.DEPARTMENT} is invalid or not active." });
                         status = false;
-                        _logger.Information($"row...{j.LineNumber} invalid Department");
+                        Serilog.Log.Information($"row...{j.LineNumber} invalid Department");
                     }
                     else
                     {
-                        _logger.Information($"row...{j.LineNumber} valid Department");
+                        Serilog.Log.Information($"row...{j.LineNumber} valid Department");
                     }
 
                     //check for valid basis
@@ -393,11 +412,11 @@ namespace MRIImport.Pages.Shared
                         ErrorMessage = "File not imported due to validation errors.";
                         ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Basis {j.BASIS} is invalid or not active." });
                         status = false;
-                        _logger.Information($"row...{j.LineNumber} invalid Basis");
+                        Serilog.Log.Information($"row...{j.LineNumber} invalid Basis");
                     }
                     else
                     {
-                        _logger.Information($"row...{j.LineNumber} valid Basis");
+                        Serilog.Log.Information($"row...{j.LineNumber} valid Basis");
                     }
 
                     //check for valid amount
@@ -406,11 +425,11 @@ namespace MRIImport.Pages.Shared
                         ErrorMessage = "File not imported due to validation errors.";
                         ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Invalid Amount" });
                         status = false;
-                        _logger.Information($"row...{j.LineNumber} invalid amount");
+                        Serilog.Log.Information($"row...{j.LineNumber} invalid amount");
                     }
                     else
                     {
-                        _logger.Information($"row...{j.LineNumber} valid amount");
+                        Serilog.Log.Information($"row...{j.LineNumber} valid amount");
                     }
 
                     //check for valid period
@@ -420,11 +439,11 @@ namespace MRIImport.Pages.Shared
                         ErrorMessage = "File not imported due to validation errors.";
                         ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Invalid Period" });
                         status = false;
-                        _logger.Information($"row...{j.LineNumber} invalid Period");
+                        Serilog.Log.Information($"row...{j.LineNumber} invalid Period");
                     }
                     else
                     {
-                        _logger.Information($"row...{j.LineNumber} valid Period");
+                        Serilog.Log.Information($"row...{j.LineNumber} valid Period");
                     }
 
                     //check for valid entry date
@@ -433,11 +452,11 @@ namespace MRIImport.Pages.Shared
                         ErrorMessage = "File not imported due to validation errors.";
                         ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Invalid Entry Date" });
                         status = false;
-                        _logger.Information($"row...{j.LineNumber} invalid Entry Date");
+                        Serilog.Log.Information($"row...{j.LineNumber} invalid Entry Date");
                     }
                     else
                     {
-                        _logger.Information($"row...{j.LineNumber} valid Entry Date");
+                        Serilog.Log.Information($"row...{j.LineNumber} valid Entry Date");
                     }
 
                     //check for valid status
@@ -446,11 +465,11 @@ namespace MRIImport.Pages.Shared
                         ErrorMessage = "File not imported due to validation errors.";
                         ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Invalid Status" });
                         status = false;
-                        _logger.Information($"row...{j.LineNumber} invalid Status");
+                        Serilog.Log.Information($"row...{j.LineNumber} invalid Status");
                     }
                     else
                     {
-                        _logger.Information($"row...{j.LineNumber} valid Status");
+                        Serilog.Log.Information($"row...{j.LineNumber} valid Status");
                     }
 
                     //check for valid ref
@@ -459,27 +478,27 @@ namespace MRIImport.Pages.Shared
                         ErrorMessage = "File not imported due to validation errors.";
                         ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Invalid Ref" });
                         status = false;
-                        _logger.Information($"row...{j.LineNumber} invalid ref");
+                        Serilog.Log.Information($"row...{j.LineNumber} invalid ref");
                     }
                     else
                     {
-                        _logger.Information($"row...{j.LineNumber} valid ref");
+                        Serilog.Log.Information($"row...{j.LineNumber} valid ref");
                     }
 
                     //check for closed period
                     if (status)
                     {
-                        if (_EntitiyList.Where(a => a.ENTITYID == j.ENTITYID && Convert.ToInt32(a.CURPED) < Convert.ToInt32(j.PERIOD)).Count() > 0)
+                        if (_EntitiyList.Where(a => a.ENTITYID == j.ENTITYID && Convert.ToInt32(a.CURPED) > Convert.ToInt32(j.PERIOD)).Count() > 0)
                         {
                             ErrorMessage = "File not imported due to validation errors.";
                             ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Period {j.PERIOD.Right(2) + "/" + j.PERIOD.Left(4)} is closed." });
                             status = false;
-                            _logger.Information($"row...{j.LineNumber} Period Closed");
+                            Serilog.Log.Information($"row...{j.LineNumber} Period Closed");
                         }
                     }
                     else
                     {
-                        _logger.Information($"row...{j.LineNumber} Open Period");
+                        Serilog.Log.Information($"row...{j.LineNumber} Open Period");
                     }
 
                     //check for period>maxperiod
@@ -491,12 +510,12 @@ namespace MRIImport.Pages.Shared
                             ErrorMessage = "File not imported due to validation errors.";
                             ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Period {j.PERIOD.Right(2) + "/" + j.PERIOD.Left(4)} is after maximum period {maxperiod.Right(2) + "/" + maxperiod.Left(4)}." });
                             status = false;
-                            _logger.Information($"row...{j.LineNumber} Period Closed");
+                            Serilog.Log.Information($"row...{j.LineNumber} Period Closed");
                         }
                     }
                     else
                     {
-                        _logger.Information($"row...{j.LineNumber} Period < Max Period");
+                        Serilog.Log.Information($"row...{j.LineNumber} Period < Max Period");
                     }
 
 
@@ -514,7 +533,7 @@ namespace MRIImport.Pages.Shared
                     }
                 }
 
-                _logger.Information($"Import Status {status.ToString()}");
+                Serilog.Log.Information($"Import Status {status.ToString()}");
 
                 //make sure the entries balance
                 if (status)
@@ -539,7 +558,7 @@ namespace MRIImport.Pages.Shared
                 if (status)
                 {
                     var keepGLRefs = Configuration.GetSection("ApplicationSettings").GetValue<bool>("KeepGLRefs");
-                    _logger.Information($"Uploading Journal Entries: KeepGLRefs{keepGLRefs}");
+                    Serilog.Log.Information($"Uploading Journal Entries: KeepGLRefs{keepGLRefs}");
                     status = _MRIDB.UploadJournal(_JournalList, UserId, keepGLRefs);
                     stopwatch.Stop();
                     if (status)
@@ -566,8 +585,8 @@ namespace MRIImport.Pages.Shared
         private bool SaveFile()
         {
             bool status = true;
-
-            _logger.Information("Entering Save();");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Entering Save();");
 
             _ImportFileFullPath = Configuration.GetSection("ApplicationSettings").GetValue<string>("FileSavePath");
             if (_ImportFileFullPath.Right(1) != "\\")
@@ -590,13 +609,14 @@ namespace MRIImport.Pages.Shared
                     ErrorMessage = @$"Error uploading {UploadedFile.FileName}.  ";
                     MoreInfoSource = "Journal.cshtml.cs.SaveFile()";
                     MoreInfoMessage = ex.Message;
-                    _logger.Error($"Error saving {_ImportFileFullPath}", ex.Message);
+                    Serilog.Log.Error($"Error saving {_ImportFileFullPath}", ex.Message);
                     status = false;
+                    Serilog.Log.Error(ex.Message);
                 }
             }
             else
             {
-                _logger.Information("filenme is null");
+                Serilog.Log.Information("filenme is null");
                 ErrorMessage = "Can not read import file path";
                 MoreInfoSource = "Journal.cshtml.cs.SaveFile()";
                 MoreInfoMessage = "appsettings.json file is missing AppSettings\\FileSavePath key.";

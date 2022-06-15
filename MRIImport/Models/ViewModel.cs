@@ -40,5 +40,8 @@ namespace MRIImport.Models
         [BindProperty]
         public string AppVersion{ get; set; }
 
+        [BindProperty]
+        public string SessionID { get; set; }
+
     }
 }

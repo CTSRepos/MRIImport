@@ -30,7 +30,7 @@
 
   <ItemGroup>
     <Reference Include="CTSCore">
-      <HintPath>..\..\..\..\..\..\VSProjects\CTSCore\bin\Release\netcoreapp3.1\CTSCore.dll</HintPath>
+      <HintPath>..\CTSCore.dll</HintPath>
     </Reference>
   </ItemGroup>
 

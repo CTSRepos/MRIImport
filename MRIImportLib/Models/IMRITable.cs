@@ -11,6 +11,6 @@ namespace MRILib.Models
         public string UpdateQuery { get; set; }
         public int LineNumber { get; set; }
         public string GetProperty(string propertyName);
-        public void SetProperty(string propertyName, string value);
+        public void SetProperty(string propertyName, string value, int row, int col);
     }
 }

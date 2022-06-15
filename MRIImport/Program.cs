@@ -20,12 +20,12 @@ namespace MRIImport
             .AddJsonFile($"{apppath}\\appSettings.json", true, true)
             .Build();
 
-            var logger = new LoggerConfiguration()
+            Log.Logger = new LoggerConfiguration()
                 .ReadFrom.Configuration(configuration)
                 .Enrich.FromLogContext()
                 .CreateLogger();
 
-            logger.Information($"Current directory set to {apppath}");
+            Serilog.Log.Information($"Current directory set to {apppath}");
 
             try
             {
@@ -43,6 +43,6 @@ namespace MRIImport
                 .ConfigureWebHostDefaults(webBuilder =>
                 {
                     webBuilder.UseStartup<Startup>();
-                });
+                }).UseSerilog();
     }
 }

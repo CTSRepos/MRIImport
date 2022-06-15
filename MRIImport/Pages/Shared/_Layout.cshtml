@@ -55,6 +55,7 @@
                     <h5 class="modal-title" id="exampleModalLabel">More Information</h5>
                 </div>
                 <div class="modal-body">
+                    <strong>Session:</strong><br />@Model.SessionID<br />
                     <strong>Version:</strong><br />@Model.AppVersion<br />
                     <strong>Server:</strong><br />@Model.ServerInfo<br />
                     <strong>Database:</strong><br />@Model.Db<br />
@@ -107,7 +108,7 @@
     </div>
 
 
-    <form method="post" enctype="multipart/form-data" id="app-form">
+    <form method="post" enctype="multipart/form-data" id="app-form" asp-antiforgery="false">
 
         <!-- File Selector-->
         <div class="input-group">

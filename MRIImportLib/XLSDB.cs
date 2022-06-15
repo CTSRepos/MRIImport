@@ -5,6 +5,8 @@ using CTSCore;
 using System.IO;
 using System.Text;
 using ClosedXML.Excel;
+using Serilog.Core;
+using Serilog.Context;
 
 namespace MRILib
 {
@@ -19,21 +21,22 @@ namespace MRILib
 
     public class XLSDB
     {
-        MRILib.MRILog _logger;
         public bool LastActionSucessFul { get; set; }
         public string LastActionMessage { get; set; }
         public string MoreInfoMessage { get; set; }
         public string MoreInfoSource { get; set; }
 
-        public XLSDB(MRILib.MRILog logger )
+        public XLSDB(string Session)
         {
-            _logger = logger;
-            _logger.Information("Creating MRIDB");
+            LogContext.PushProperty("Sssion", Session);
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Creating MRIDB");
         }
 
         public XLSDBResult ReadImportFile(string filepath, IMRITable tableType)
         {
-            _logger.Information("ReadImportFile()");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Reading Import File");
             LastActionSucessFul = true;
             XLSDBResult res = new XLSDBResult();
             List<IMRITable> ret = new List<IMRITable>();
@@ -51,7 +54,8 @@ namespace MRILib
 
         private List<IMRITable> ReadCSVFile(string filepath, IMRITable tableType)
         {
-            _logger.Information("ReadCSVFile()");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Reading CSV");
 
             bool status = true;
             List<IMRITable> list = new List<IMRITable>();
@@ -71,6 +75,7 @@ namespace MRILib
                 MoreInfoSource = "MRIDB.ReadCSVFile()";
                 MoreInfoMessage = ex.Message;
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
             if (status)
             {
@@ -90,7 +95,7 @@ namespace MRILib
                             else
                             {
                                 csvrow.LineNumber = row;
-                                csvrow.SetProperty(heading[i], ParsedLine[i]);
+                                csvrow.SetProperty(heading[i], ParsedLine[i], row, i);
                             }
                         }
                         if (row > 1)
@@ -108,6 +113,7 @@ namespace MRILib
                     MoreInfoSource = "MRIDB.ReadCSVFile()";
                     MoreInfoMessage = ex.Message;
                     status = false;
+                    Serilog.Log.Error(ex.Message);
                 }
             }
 
@@ -116,8 +122,8 @@ namespace MRILib
 
         private List<IMRITable> ReadXLSXFile(string filePath, IMRITable tableType)
         {
-            
-            _logger.Information($"ReadXLSXFile({filePath})");
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information($"ReadXLSXFile({filePath})");
 
             List<IMRITable> list = new List<IMRITable>();
 
@@ -139,31 +145,31 @@ namespace MRILib
                     for (int row = 1; row <= sheet.LastRowUsed().RowNumber(); row++)
                     {
                         bool newrow = true;
-                        for (int col = 0; col <= 500; col++)
+                        for (int col = 1; col <= 500; col++)
                         {
                             //save the column headers
-                            if (row == 1 && sheet.Row(row).Cell(col) != null && !sheet.Row(row).Cell(col).ToString().Trim().IsNullOrEmpty())
+                            if (row == 1 && sheet.Row(row).Cell(col) != null && !sheet.Row(row).Cell(col).Value.ToString().Trim().IsNullOrEmpty())
                             {
-                                heading.Add(col, sheet.Row(row).Cell(col).ToString().Trim().ToUpper());
+                                heading.Add(col, sheet.Row(row).Cell(col).Value.ToString().Trim().ToUpper());
                             }
 
-                            if (row > 1 && sheet.Row(row) != null && sheet.Row(row).Cell(col) != null && !sheet.Row(row).Cell(col).ToString().Trim().IsNullOrEmpty())
+                            if (row > 1 && sheet.Row(row) != null && sheet.Row(row).Cell(col) != null && !sheet.Row(row).Cell(col).Value.ToString().Trim().IsNullOrEmpty())
                             {
                                 if (newrow)
                                 {
                                     try
                                     {
-                                        xlsrow.LineNumber = row + 1;
-                                        xlsrow.SetProperty(heading[col], sheet.Row(row).Cell(col).ToString().Trim());
+                                        xlsrow.LineNumber = row;
+                                        xlsrow.SetProperty(heading[col], sheet.Row(row).Cell(col).Value.ToString(), row, col);
                                     }
                                     catch (Exception ex)
                                     {
-                                        _logger.Information($"Cound not set field {heading[col]} to {sheet.Row(row).Cell(col).ToString().Trim()}.  Error={ex.Message}");
+                                        Serilog.Log.Information($"Cound not set field {heading[col]} to {sheet.Row(row).Cell(col).ToString().Trim()}.  Error={ex.Message}");
                                     }
                                 }
                             }
                         }
-                        if (row != 0)
+                        if (row != 1)
                         {
                             list.Add(xlsrow);
                             xlsrow = (IMRITable)Activator.CreateInstance(tableType.GetType());
@@ -177,12 +183,15 @@ namespace MRILib
                 LastActionMessage = "Could not read file.";
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "XLSDB.ReadXLSXFile()";
+                Serilog.Log.Error(ex.Message);
             }
             return list;
         }
 
         public string[] ParseCsv(string csv)
         {
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Parsing " + csv);
             char obscureCharacter = 'ᖳ';
             bool inquote = false;
             StringBuilder sb = new StringBuilder();

@@ -8,7 +8,8 @@ using Microsoft.Extensions.Configuration;
 using MRIImport.Models;
 using MRILib;
 using MRILib.Models;
-
+using Serilog.Context;
+using Serilog.Core;
 
 namespace MRIImport.Pages
 {
@@ -21,7 +22,6 @@ namespace MRIImport.Pages
         List<MRIDepartment> _DepartmentList = new List<MRIDepartment>();
         List<MRIBasis> _BasisList = new List<MRIBasis>();
         List<MRIBudget> _BudgetList = new List<MRIBudget>();
-        MRILog _logger = new MRILog();
         MRIDB _MRIDB;
         XLSDB _XLSDB;
         XLSDBResult XLSDBData;
@@ -31,46 +31,38 @@ namespace MRIImport.Pages
 
         public BudgetModel(IConfiguration config)
         {
+            SessionID = Guid.NewGuid().ToString();
             ConnectionString = "";
             Configuration = config;
         }
 
         public void OnGet()
         {
-
-            _logger = new MRILog();
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("OnGet()");
             Db = Request.Query["db"].ToString();
             UserId = Request.Query["UserId"].ToString();
-            _logger = new MRILib.MRILog();
-            _logger.Db = Db;
-            _logger.Page = "Budget";
-            _logger.UserId = UserId;
-
 
             ServerInfo = $"{System.Net.Dns.GetHostName()}";
         }
 
         public void OnPost()
         {
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("OnPost()");
             bool status = true;
             bool updateBudget = Request.Form["updateBudget"] == "on" ? true : false;
             var stopwatch = new Stopwatch();
             int RowCount = 0;
 
-            _logger = new MRILog();
             Db = Request.Query["db"].ToString();
             UserId = Request.Query["UserId"].ToString();
-
-            _logger = new MRILib.MRILog();
-            _logger.Db = Db;
-            _logger.Page = "Budget";
-            _logger.UserId = UserId;
-
+            
             ErrorLog = new List<ErrorLog>();
             
             ServerInfo = $"{System.Net.Dns.GetHostName()}";
 
-            _logger.Information("Entering OnPost()");
+            Serilog.Log.Information("Entering OnPost()");
 
 
             stopwatch.Start();
@@ -85,45 +77,46 @@ namespace MRIImport.Pages
             }
             catch (Exception ex)
             {
-                _logger.Error("Error getting connection info", ex.Message);
+                Serilog.Log.Error("Error getting connection info", ex.Message);
                 ErrorMessage = "Error getting connection info";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
+                Serilog.Log.Error(ex.Message);
 
             }
 
             status = SaveFile();
 
-            _logger.Information("Entering OnPost()");
-
+            
 
             try
             {
-                _MRIDB = new MRIDB(ConnectionString, _logger);
+                _MRIDB = new MRIDB(ConnectionString);
             }
             catch (Exception ex)
             {
-                _logger.Error("Error creating MRIDB()", ex.Message);
+                Serilog.Log.Error("Error creating MRIDB()", ex.Message);
                 ErrorMessage = "Error creating MRIDB()";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
-
+                Serilog.Log.Error(ex.Message);
             }
 
 
             try
             {
-                _XLSDB = new XLSDB(_logger);
+                _XLSDB = new XLSDB(this.SessionID);
             }
             catch (Exception ex)
             {
-                _logger.Error("Error creating XLSDB()", ex.Message);
+                Serilog.Log.Error("Error creating XLSDB()", ex.Message);
                 ErrorMessage = "Error creating XLSDB()";
                 MoreInfoSource = "OnPost()";
                 MoreInfoMessage = ex.ToString();
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             if (status)
@@ -146,6 +139,7 @@ namespace MRIImport.Pages
                     MoreInfoMessage = ex.Message;
                     MoreInfoSource = "OnPost()";
                     status = false;
+                    Serilog.Log.Error(ex.Message);
                 }
             }
 
@@ -171,6 +165,7 @@ namespace MRIImport.Pages
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "OnPost()";
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             //make sure the entityid are padded and upper case
@@ -205,6 +200,7 @@ namespace MRIImport.Pages
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "OnPost()";
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             try
@@ -227,6 +223,7 @@ namespace MRIImport.Pages
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "OnPost()";
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             try
@@ -249,6 +246,7 @@ namespace MRIImport.Pages
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "OnPost()";
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
 
@@ -272,6 +270,7 @@ namespace MRIImport.Pages
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "OnPost()";
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
 
@@ -295,6 +294,7 @@ namespace MRIImport.Pages
                 MoreInfoMessage = ex.Message;
                 MoreInfoSource = "OnPost()";
                 status = false;
+                Serilog.Log.Error(ex.Message);
             }
 
             if (status)
@@ -400,15 +400,15 @@ namespace MRIImport.Pages
         private bool SaveFile()
         {
             bool status = true;
+
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
             
-
-            _logger.Information("Entering Save();");
-
             _ImportFileFullPath = Configuration.GetSection("ApplicationSettings").GetValue<string>("FileSavePath");
             if (_ImportFileFullPath.Right(1) != "\\")
                 _ImportFileFullPath += '\\';
             _ImportFileFullPath += UploadedFile.FileName;
 
+            Serilog.Log.Information($"Saving {_ImportFileFullPath}");
 
 
             if (_ImportFileFullPath != null)
@@ -427,11 +427,12 @@ namespace MRIImport.Pages
                     MoreInfoSource = "Journal.cshtml.cs.SaveFile()";
                     MoreInfoMessage = ex.Message;
                     status = false;
+                    Serilog.Log.Error(ex.Message);
                 }
             }
             else
             {
-                _logger.Information("filenme is null");
+                Serilog.Log.Information("filenme is null");
                 ErrorMessage = "Can not read import file path";
                 MoreInfoSource = "Journal.cshtml.cs.SaveFile()";
                 MoreInfoMessage = "appsettings.json file is missing AppSettings\\FileSavePath key.";

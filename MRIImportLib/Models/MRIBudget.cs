@@ -9,8 +9,8 @@ namespace MRILib.Models
     public class MRIBudget : IMRITable
     {
         public string TableName { get { return "BUDGETS"; } }
-        public int LineNumber { get; set; }
-        public string UpdateQuery { get; set; }
+        public int LineNumber { get; set; } 
+        public string UpdateQuery { get; set; } 
         public void SetProperty(string propertyName, string value, int row, int col)
         {
             Type myType = typeof(MRIBudget);
@@ -32,15 +32,15 @@ namespace MRILib.Models
             throw new ArgumentException("Can't find property");
         }
 
-        public string PERIOD { get; set; }
-        public string ENTITYID { get; set; }
-        public string DEPARTMENT { get; set; }
-        public string ACCTNUM { get; set; }
-        public string BASIS { get; set; }
-        public string BUDTYPE { get; set; }
-        public string ACTIVITY { get; set; }
-        public string LASTDATE { get; set; }
-        public string USERID { get; set; }
-        public string LOCKED { get; set; }
+        public string PERIOD { get; set; } = "";
+        public string ENTITYID { get; set; } = "";
+        public string DEPARTMENT { get; set; } = "";
+        public string ACCTNUM { get; set; } = "";
+        public string BASIS { get; set; } = "";
+        public string BUDTYPE { get; set; } = "";
+        public string ACTIVITY { get; set; } = "";
+        public string LASTDATE { get; set; } = "";
+        public string USERID { get; set; } = "";
+        public string LOCKED { get; set; } = "";
     }
 }

@@ -13,6 +13,7 @@ using Serilog.Context;
 
 namespace MRIImport.Pages.Shared
 {
+    [Microsoft.AspNetCore.Mvc.IgnoreAntiforgeryToken(Order = 1001)]
     public class JournalModel : ViewModel
     {
         List<MRIEntity> _EntitiyList = new List<MRIEntity>();
@@ -44,7 +45,7 @@ namespace MRIImport.Pages.Shared
 
             ServerInfo = $"{System.Net.Dns.GetHostName()}";
 
-            AppVersion = "J-" + DateTime.Now.ToString("yyyy-MM-dd-hh-mm-ss");
+            AppVersion = "J-2023.03.27.01";
 
            
         }
@@ -304,6 +305,8 @@ namespace MRIImport.Pages.Shared
             }
 
             //make sure the entityid are padded and upper case
+            //make sure all elements of the record exist
+            //round the amount.  If the amount is not numeric set to 
             try
             {
                 if (status)
@@ -319,6 +322,10 @@ namespace MRIImport.Pages.Shared
                         a.BASIS = a.BASIS.ToUpper();
                         a.SOURCE = a.SOURCE.ToUpper();
                         a.REF = a.REF.ToUpper();
+                        if(a.AMT.IsNumeric())
+                        {
+                            a.AMT = Math.Round(Convert.ToDouble(a.AMT), 2).ToString("###0.00");
+                        }
                         _JournalList[x] = a;
                     }
                 }
@@ -331,6 +338,7 @@ namespace MRIImport.Pages.Shared
                 status = false;
                 Serilog.Log.Error(ex.Message);
             }
+
 
             if (status)
             {
@@ -357,11 +365,11 @@ namespace MRIImport.Pages.Shared
                         ErrorMessage = "File not imported due to validation errors.";
                         ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Job Code required for Account Number {j.ACCTNUM}." });
                         status = false;
-                        Serilog.Log.Information($"row...{j.LineNumber} invalid entity/account");
+                        Serilog.Log.Information($"row...{j.LineNumber} Job Code required for Account Number {j.ACCTNUM}.");
                     }
                     else
                     {
-                        Serilog.Log.Information($"row...{j.LineNumber} valid Entity/jobcode");
+                        Serilog.Log.Information($"row...{j.LineNumber} Job Code required for Account Number {j.ACCTNUM}.");
                     }
 
                     //check for valid entity
@@ -518,23 +526,9 @@ namespace MRIImport.Pages.Shared
                         Serilog.Log.Information($"row...{j.LineNumber} Period < Max Period");
                     }
 
-
-
-                    if (status)
-                    {
-                        var tperiod = _EntitiyList.Where(x => x.ENTITYID == j.ENTITYID).Select(y => y.CURPED).FirstOrDefault().ToString();
-                        tperiod = DateTime.Parse(tperiod.Right(2) + "-01-" + tperiod.Left(4)).AddMonths(4).ToString("yyyyMM");
-                        if (Convert.ToInt32(j.PERIOD) > Convert.ToInt32(tperiod))
-                        {
-                            ErrorMessage = "File not imported due to validation errors.";
-                            ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Posting period more than 4 months from current period" });
-                            status = false;
-                        }
-                    }
                 }
 
-                Serilog.Log.Information($"Import Status {status.ToString()}");
-
+                
                 //make sure the entries balance
                 if (status)
                 {
@@ -551,9 +545,11 @@ namespace MRIImport.Pages.Shared
                             ErrorMessage = "File not imported due to validation errors.";
                             ErrorLog.Add(new ErrorLog { LineNumber = 0, Message = $"Ref {jref} is out of balance by ${total.ToString("#,##0.00")}." });
                             status = false;
+                            Serilog.Log.Information($"Ref {jref} is out of balance by ${total.ToString("#,##0.00")}.");
                         }
                     }
                 }
+
 
                 if (status)
                 {
@@ -573,6 +569,7 @@ namespace MRIImport.Pages.Shared
                         MoreInfoData = _MRIDB.MoreInfoData;
                         MoreInfoSource = _MRIDB.MoreInfoSource;
                         status = false;
+                        Serilog.Log.Information("File not imported");
                     }
                 }
                 else
@@ -591,7 +588,7 @@ namespace MRIImport.Pages.Shared
             _ImportFileFullPath = Configuration.GetSection("ApplicationSettings").GetValue<string>("FileSavePath");
             if (_ImportFileFullPath.Right(1) != "\\")
                 _ImportFileFullPath += '\\';
-            _ImportFileFullPath += UploadedFile.FileName;
+            _ImportFileFullPath += UploadedFile.FileName.ToLower().Replace(".xlsx",DateTime.Now.ToString("_MM_dd_yyyy_hh_mm_ss")+".xlsx");
 
 
 

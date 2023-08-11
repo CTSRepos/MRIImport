@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using CTSCore;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using MRIImport.Models;
 using MRILib;
@@ -13,6 +14,8 @@ using Serilog.Core;
 
 namespace MRIImport.Pages
 {
+
+    [IgnoreAntiforgeryToken(Order = 1001)]
     public class BudgetModel : ViewModel
     {
 
@@ -22,6 +25,7 @@ namespace MRIImport.Pages
         List<MRIDepartment> _DepartmentList = new List<MRIDepartment>();
         List<MRIBasis> _BasisList = new List<MRIBasis>();
         List<MRIBudget> _BudgetList = new List<MRIBudget>();
+        // List<LockedBudgets> _LockedBuidgets = 
         MRIDB _MRIDB;
         XLSDB _XLSDB;
         XLSDBResult XLSDBData;
@@ -370,6 +374,9 @@ namespace MRIImport.Pages
                         }
                     }
 
+
+                    //Check if Budget is locked
+                    //
                 }
 
                 if (status)
@@ -413,7 +420,7 @@ namespace MRIImport.Pages
 
             if (_ImportFileFullPath != null)
             {
-                System.IO.File.AppendAllText(@"log.txt", $"filename {_ImportFileFullPath}" + Environment.NewLine);
+                System.IO.File.AppendAllText(@"logs\\log.txt", $"filename {_ImportFileFullPath}" + Environment.NewLine);
                 try
                 {
                     using (var stream = new FileStream(_ImportFileFullPath, FileMode.Create))

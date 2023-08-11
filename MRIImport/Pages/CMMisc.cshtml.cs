@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using CTSCore;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using MRIImport.Models;
 using MRILib;
@@ -13,6 +14,7 @@ using Serilog.Core;
 
 namespace MRIImport.Pages
 {
+    [IgnoreAntiforgeryToken(Order = 1001)]
     public class CMMiscModel : ViewModel
     {
         private IConfiguration Configuration { get; set; }

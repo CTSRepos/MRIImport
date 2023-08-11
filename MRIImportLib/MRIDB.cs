@@ -650,7 +650,7 @@ namespace MRILib
                     query.Append($"INSERT INTO {data[0].TableName} (");
                     foreach (var a in data[i].GetType().GetProperties())
                     {
-                        if (a.Name != "SetProperty" && a.Name != "GetProperty" && a.Name != "TableName" && a.Name != "UpdateQuery" && a.Name != "LineNumber")
+                        if (data[i].ToString() != "" && a.Name != "SetProperty" && a.Name != "GetProperty" && a.Name != "TableName" && a.Name != "UpdateQuery" && a.Name != "LineNumber")
                         {
                             x++;
                             if (x > 1)
@@ -665,7 +665,7 @@ namespace MRILib
                     x = 0;
                     foreach (var a in data[0].GetType().GetProperties())
                     {
-                        if (a.Name != "SetProperty" && a.Name != "GetProperty" && a.Name != "TableName" && a.Name != "UpdateQuery" && a.Name != "LineNumber")
+                        if (data[i].ToString() != "" && a.Name != "SetProperty" && a.Name != "GetProperty" && a.Name != "TableName" && a.Name != "UpdateQuery" && a.Name != "LineNumber")
                         {
                             x++;
                             if (x > 1)

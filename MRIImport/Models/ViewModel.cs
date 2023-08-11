@@ -5,6 +5,7 @@ using System.Collections.Generic;
 
 namespace MRIImport.Models
 {
+    [IgnoreAntiforgeryToken(Order = 2000)]
     public class ViewModel : PageModel
     {
 

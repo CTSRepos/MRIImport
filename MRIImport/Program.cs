@@ -23,6 +23,7 @@ namespace MRIImport
             Log.Logger = new LoggerConfiguration()
                 .ReadFrom.Configuration(configuration)
                 .Enrich.FromLogContext()
+                .WriteTo.File($@"C:\inetpub\wwwroot\MRIImport\Logs\logs.txt")
                 .CreateLogger();
 
             Serilog.Log.Information($"Current directory set to {apppath}");

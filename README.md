@@ -10,7 +10,7 @@ Designed to run embedded inside an MRI iframe: no navigation chrome, no authenti
 
 ```
 MRIImport.slnx
-├── global.json                  Pins the .NET 10 SDK; opts dotnet test into Microsoft.Testing.Platform
+├── global.json                  Opts dotnet test into Microsoft.Testing.Platform (.NET 10 test runner)
 ├── Directory.Build.props        Shared settings: net10.0, nullable, analyzers, warnings as errors
 ├── Directory.Packages.props     Central package management: every NuGet version lives here
 │
@@ -139,7 +139,10 @@ environment variables (e.g. `ConnectionStrings__BCP_PROD`) or the IIS app's conf
 
 ## Local development
 
-Requires the .NET 10 SDK (Visual Studio 2026, Rider, or VS Code with C# Dev Kit).
+Requires the **.NET 10 SDK**: install Visual Studio 2026 (it includes it), or download the SDK from
+<https://dotnet.microsoft.com/download/dotnet/10.0> for Rider or VS Code. Check with `dotnet --list-sdks`:
+you need a line starting with `10.0.1` or higher (a `-preview` or `-rc` build is not enough).
+Visual Studio 2022 cannot build .NET 10 projects.
 
 ```bash
 dotnet build

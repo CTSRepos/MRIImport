@@ -100,7 +100,7 @@
 }
 
 <div class="mri-footer">
-    Server: @s_serverName &nbsp;|&nbsp; User: @UserId &nbsp;|&nbsp; DB: @Db
+    Server: @s_serverName &nbsp;|&nbsp; User: @UserId &nbsp;|&nbsp; DB: @Db &nbsp;|&nbsp; Build: @s_build
 </div>
 
 @if (Help is not null)
@@ -123,6 +123,21 @@
 
 @code {
     private static readonly string s_serverName = System.Net.Dns.GetHostName();
+
+    // Which build is running: the git commit (added by the SDK) and when the DLL was built.
+    private static readonly string s_build = BuildInfo();
+
+    private static string BuildInfo()
+    {
+        var assembly = typeof(ImportShell).Assembly;
+        var version = assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "";
+        var plus = version.IndexOf('+', StringComparison.Ordinal);
+        var commit = plus >= 0 ? version[(plus + 1)..] : "";
+        if (commit.Length > 7) commit = commit[..7];
+        var built = File.GetLastWriteTime(assembly.Location).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+        return commit.Length > 0 ? $"{commit} ({built})" : built;
+    }
     private static readonly DialogOptions s_helpOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
 
     /// <summary>Page title, e.g. "Import Journal Entries".</summary>

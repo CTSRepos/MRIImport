@@ -152,6 +152,10 @@
     [Parameter]
     public Func<IReadOnlyDictionary<string, string>>? Values { get; set; }
 
+    /// <summary>Called after a successful import, so the page can clear its own fields.</summary>
+    [Parameter]
+    public EventCallback OnImported { get; set; }
+
     /// <summary>False while required page inputs are missing; keeps the Import button disabled.</summary>
     [Parameter]
     public bool CanImport { get; set; } = true;
@@ -205,7 +209,8 @@
 
     private async Task RunImportAsync()
     {
-        if (_file is not { } file) return;
+        // Ignore extra clicks while an import is running, so one file is never imported twice.
+        if (_isImporting || _file is not { } file) return;
 
         _isImporting = true;
         _result = null;
@@ -213,7 +218,19 @@
 
         try
         {
-            _result = await Api.RunAsync(Import, file, MaxUploadBytes, Db, UserId, Values?.Invoke(), _cts.Token);
+            var result = await Api.RunAsync(Import, file, MaxUploadBytes, Db, UserId, Values?.Invoke(), _cts.Token);
+
+            // Success: start over with an empty page. A failure keeps everything, so the user can
+            // fix the file or the fields and try again.
+            if (result.Success)
+            {
+                _file = null;
+                if (_upload is not null)
+                    await _upload.ClearAsync(); // raises FilesChanged(null), which clears _result...
+                await OnImported.InvokeAsync();
+            }
+
+            _result = result; // ...so show the banner only after the reset
         }
         catch (OperationCanceledException) when (_cts.IsCancellationRequested)
         {

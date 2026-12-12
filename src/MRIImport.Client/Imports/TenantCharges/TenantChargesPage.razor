@@ -7,7 +7,7 @@
 
 <ImportShell Title="Import Tenant Charges" Template="CMMISC_UPLOAD_TEMPLATE.xlsx"
              CanImport="!string.IsNullOrWhiteSpace(_description) && _batchDate is not null"
-             Import="cmmisc" Values="FormValues">
+             Import="cmmisc" Values="FormValues" OnImported="Reset">
     <Help>
         <p>Upload an XLSX or CSV file to import miscellaneous tenant charges into MRI.</p>
         <p>The file must contain a worksheet named 'IMPORT' (XLSX) or be a standard CSV.</p>
@@ -36,6 +36,13 @@
 @code {
     private string? _description;
     private DateTime? _batchDate = DateTime.Today;
+
+    // After a successful import the next batch starts from a clean page.
+    private void Reset()
+    {
+        _description = null;
+        _batchDate = DateTime.Today;
+    }
 
     private Dictionary<string, string> FormValues() => new()
     {

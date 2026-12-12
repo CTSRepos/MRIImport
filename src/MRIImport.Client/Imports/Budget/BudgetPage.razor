@@ -3,7 +3,7 @@
 @* Budgets. Called from MRI as /budget?db=BCP_PROD&UserId=jsmith *@
 
 <ImportShell Title="Import Budgets" Template="BUDGET_UPLOAD_TEMPLATE.xlsx"
-             Import="budget" Values="FormValues">
+             Import="budget" Values="FormValues" OnImported="() => _updateExisting = false">
     <Help>
         <p>Upload an XLSX or CSV file to import budget data into MRI.</p>
         <p>The file must contain a worksheet named 'IMPORT' (XLSX) or be a standard CSV.</p>

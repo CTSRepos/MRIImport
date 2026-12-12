@@ -39,7 +39,10 @@
 <MudFileUpload T="IBrowserFile" @ref="_upload" FilesChanged="OnFileSelected" Accept=".xlsx,.xls,.csv"
                DragAndDrop @bind-Dragging="_dragging" Disabled="_isImporting">
     <CustomContent>
-        <MudPaper Outlined Class="@DropZoneClass" @onclick="context.OpenFilePickerAsync">
+        @* Dragging a file over the area shows MudBlazor's invisible file input on top of it, and that input
+           receives the drop. MudBlazor sets _dragging back to false when the drag ends or the file is dropped. *@
+        <MudPaper Outlined Class="@DropZoneClass" @onclick="context.OpenFilePickerAsync"
+                  @ondragenter="() => _dragging = true">
             @if (_file is null)
             {
                 <MudStack AlignItems="AlignItems.Center" Spacing="1">

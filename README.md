@@ -1,80 +1,99 @@
 # MRIImport
 
-A .NET 8 Blazor Server application for importing data files (XLSX / CSV) into MRI Software's SQL database.  
-Built with MudBlazor for the UI, Dapper for data access, and Serilog for logging.  
-Designed to run embedded inside an MRI iframe — no navigation chrome, no authentication layer.
+A .NET 10 Blazor Web App (Interactive Server) for importing XLSX / CSV files into MRI Software's SQL Server database.
+UI built with [MudBlazor](https://mudblazor.com), data access with Dapper, logging with Serilog.
+Designed to run embedded inside an MRI iframe: no navigation chrome, no authentication layer.
 
 ---
 
-## Solution Structure
+## Solution structure
 
 ```
-MRIImport.sln
-├── MRIImport.Core          Class library — all business logic, UI-agnostic
-│   ├── Interfaces/
-│   │   ├── IMRITable.cs        Base interface for all import model classes
-│   │   └── IImportHandler.cs   Extensibility contract for import types
-│   ├── Models/
-│   │   ├── MRITableBase.cs     Abstract base with reflection-based property mapping
-│   │   ├── MRIModels.cs        All domain models (Journal, Budget, CMMisc, lookups)
-│   │   └── ImportModels.cs     ImportResult, ImportContext, ImportError
-│   ├── DAL/
-│   │   └── MriDb.cs            Dapper DAL — all SQL queries and uploads
-│   ├── Handlers/
-│   │   ├── JournalHandler.cs   GL journal entry import
-│   │   ├── BudgetHandler.cs    Budget import
-│   │   └── CmMiscHandler.cs    Tenant charges (CMMisc) import
-│   └── Services/
-│       ├── ImportFileReader.cs Shared XLSX/CSV → List<T> parser
-│       ├── FileService.cs      Saves uploaded files to UNC share
-│       └── StringExtensions.cs Native .NET replacements for CTSCore.dll helpers
+MRIImport.slnx
+├── global.json                  Pins the .NET 10 SDK; opts dotnet test into Microsoft.Testing.Platform
+├── Directory.Build.props        Shared settings: net10.0, nullable, analyzers, warnings as errors
+├── Directory.Packages.props     Central package management: every NuGet version lives here
+├── .editorconfig
 │
-└── MRIImport.Web           Blazor Server app — presentation only
-    ├── Shared/
-    │   ├── MainLayout.razor    Frameless MudBlazor layout (no nav, no app bar)
-    │   ├── ImportPage.razor    Shared component: file picker, alerts, error table
-    │   └── InfoDialog.razor    Help/info dialog triggered by the ⓘ icon
-    └── Pages/
-        ├── Journal.razor       /journal  — wires JournalHandler, no extra fields
-        ├── Budget.razor        /budget   — adds "update if exists" checkbox
-        └── CMMisc.razor        /cmmisc   — adds batch date + description fields
+├── src/
+│   ├── MRIImport.Core           Class library: all business logic, UI-agnostic
+│   │   ├── Abstractions/        IImportHandler, IMRITable
+│   │   ├── Common/              ImportContext, ImportResult/ImportError, ImportOptions, helpers
+│   │   ├── Files/               ImportFileReader (XLSX/CSV → rows), ImportFileStore (audit copy)
+│   │   ├── Data/                MriDb (Dapper; one partial file per import), factory, connection resolver
+│   │   ├── Models/              One row model per MRI table + reference/lookup models
+│   │   ├── Handlers/            ImportHandlerBase (shared pipeline) + one handler per import
+│   │   └── ServiceCollectionExtensions.cs   AddMriImportCore(): registers everything
+│   │
+│   └── MRIImport.Web            Blazor Web App: presentation only
+│       ├── Program.cs
+│       ├── Components/
+│       │   ├── App.razor, Routes.razor
+│       │   ├── Layout/MainLayout.razor        Frameless layout + theme
+│       │   ├── Shared/ImportPage.razor        File drop zone, Import button, result
+│       │   ├── Shared/ImportResultView.razor  Success / validation-error grid / failure
+│       │   ├── Shared/InfoDialog.razor
+│       │   └── Pages/                         Journal, Budget, CmMisc, CmRecc, Home, NotFound, Error
+│       └── wwwroot/templates/                 Excel templates offered for download (see below)
+│
+└── tests/
+    └── MRIImport.Core.Tests     xUnit v3: file reader, SQL builder, every handler's validation rules
 ```
+
+### The import pipeline
+
+Every handler derives from `ImportHandlerBase<TRow, TReference>`, which runs the same steps:
+
+1. **Check page inputs** (e.g. CMMisc batch date and description)
+2. **Parse** the file into `TRow` objects (`ImportFileReader`)
+3. **Normalise** each row (trim, upper-case, pad)
+4. **Load reference data** from MRI (entities, accounts, buildings, ...) into hash lookups
+5. **Validate**: a pure function of the rows and the reference data, so it is unit-tested without a database
+6. **Upload** in a single transaction and return the success message
 
 ---
 
-## How Pages Are Called from MRI
-
-Each page is invoked as a direct URL with query string parameters:
+## How pages are called from MRI
 
 ```
 https://yourserver/journal?db=BCP_PROD&UserId=jsmith
 https://yourserver/budget?db=MRI_TEST&UserId=jsmith
 https://yourserver/cmmisc?db=BCP_PROD&UserId=jsmith
+https://yourserver/cmrecc?db=BCP_PROD&UserId=jsmith
 ```
 
-- `db` — maps to a named connection string in `appsettings.json`
-- `UserId` — the MRI user performing the import (stamped on inserted rows)
+- `db`: a named connection string in `appsettings.json` (unknown or missing falls back to `DEFAULT`)
+- `UserId`: the MRI user performing the import (stamped on written rows)
+
+The site root (`/`) lists the imports, which is handy for development and support.
 
 ---
 
-## Import File Requirements
+## Import file requirements
 
 - **XLSX**: must contain a worksheet named exactly `IMPORT`. Row 1 = column headers.
+  Formula cells are read from the value Excel cached in the file; they are not recalculated.
 - **CSV**: standard comma-separated. Row 1 = column headers.
-- Column names must match the model's property names (case-insensitive).
-- Extra columns in the file are silently ignored.
-- Completely empty rows are skipped.
+- Column names must match the model's property names (case-insensitive). Extra columns are ignored.
+- Completely empty rows are skipped. Errors refer to the row number in the file.
+
+### Templates
+
+The "Download template" button appears only when the template file exists in
+`src/MRIImport.Web/wwwroot/templates/`. Expected names:
+`JOURNAL_UPLOAD_TEMPLATE.xlsx`, `BUDGET_UPLOAD_TEMPLATE.xlsx`, `CMMISC_UPLOAD_TEMPLATE.xlsx`, `CMRECC_UPLOAD_TEMPLATE.xlsx`.
 
 ---
 
-## Adding a New Import Type
+## Adding a new import type
 
-Only three files need to be created — no core infrastructure changes required:
-
-1. **`MRIImport.Core/Models/MRIModels.cs`** — add a new model class inheriting `MRITableBase`
-2. **`MRIImport.Core/Handlers/MyNewHandler.cs`** — implement `IImportHandler`
-3. **`MRIImport.Web/Pages/MyNew.razor`** — thin page wiring the handler, with any extra fields in `<ChildContent>`
-4. Register the handler in **`Program.cs`**: `builder.Services.AddTransient<MyNewHandler>();`
+1. **Model**: `src/MRIImport.Core/Models/MyThing.cs`, a class deriving from `MRITableBase`
+2. **Upload**: `src/MRIImport.Core/Data/MriDb.MyThing.cs`, a partial `MriDb` method that writes the rows
+3. **Handler**: `src/MRIImport.Core/Handlers/MyThingHandler.cs`, deriving from `ImportHandlerBase<MyThing, MyThingReferenceData>`
+4. **Register** it in `ServiceCollectionExtensions.AddMriImportCore`
+5. **Page**: `src/MRIImport.Web/Components/Pages/MyThing.razor`, which injects the handler and renders
+   `<ImportPage Handler="Handler" />` (put any extra inputs inside it, and pass `GetExtraParameters`)
+6. **Tests**: add validation tests to `tests/MRIImport.Core.Tests`
 
 ---
 
@@ -88,44 +107,63 @@ Only three files need to be created — no core infrastructure changes required:
     "DEFAULT":  "Server=...;Database=MRI_TEST;..."
   },
   "ApplicationSettings": {
-    "FileSavePath": "\\\\server\\Uploads\\"
+    "FileSavePath": "\\\\server\\Uploads\\",
+    "MaxUploadBytes": 52428800
   }
 }
 ```
 
-For local development, override in `appsettings.Development.json`:
+The app refuses to start if `ApplicationSettings:FileSavePath` is missing.
 
-```json
-{
-  "ConnectionStrings": {
-    "DEFAULT": "Server=localhost;Database=MRI_TEST;..."
-  },
-  "ApplicationSettings": {
-    "FileSavePath": "C:\\Temp\\MRIImportUploads\\"
-  }
-}
-```
+Keep real passwords out of source control. For local development use
+`dotnet user-secrets` or `appsettings.Development.json` (git-ignored); on the server use
+environment variables (e.g. `ConnectionStrings__BCP_PROD`) or the IIS app's configuration.
 
 ---
 
-## Local Development
+## Local development
 
-Hit **F5** in Visual Studio. The launch URL is pre-configured to:
-```
-https://localhost:7180/journal?db=MRI_TEST&UserId=devuser
+Requires the .NET 10 SDK (Visual Studio 2026, Rider, or VS Code with C# Dev Kit).
+
+```bash
+dotnet build
 ```
 
-Change the route to test other pages: `/budget`, `/cmmisc`.
+```bash
+dotnet test
+```
+
+```bash
+dotnet run --project src/MRIImport.Web
+```
+
+The launch profile opens `https://localhost:7180/journal?db=MRI_TEST&UserId=devuser`.
 
 ---
 
-## IIS Deployment
+## IIS deployment
 
-1. Publish `MRIImport.Web` (`dotnet publish -c Release`)
-2. Create an IIS application pointing to the publish output
-3. Ensure the app pool uses **No Managed Code** (ASP.NET Core runs its own runtime)
-4. Ensure the UNC path in `ApplicationSettings:FileSavePath` is accessible by the IIS app pool identity
-5. The `web.config` in the publish output handles the ASP.NET Core Module configuration automatically
+1. Install the **ASP.NET Core 10.0 Hosting Bundle** on the server
+2. Publish: `dotnet publish src/MRIImport.Web -c Release -o publish`
+3. Point an IIS application at the publish output; app pool = **No Managed Code**
+4. Enable **WebSockets** in IIS (Blazor Server uses them; it falls back to long polling otherwise)
+5. Make sure the app pool identity can write to `ApplicationSettings:FileSavePath`
+
+Iframe embedding: the app suppresses the `X-Frame-Options` header that ASP.NET Core antiforgery
+would otherwise add, so MRI can frame it from another origin.
+
+---
+
+## Known issues carried over from the original code
+
+These behave exactly as before the .NET 10 migration and are flagged for review:
+
+- **CMMisc batch IDs use `PadRight`** (`MriDb.CmMisc.cs`): the next sequence number is padded with
+  zeros on the *right* to the CMBATCHID field length (e.g. sequence 124 with length 6 gives `124000`),
+  and MRISEQ is then set to that padded value. Journal REF numbers are built the same way. If MRI expects
+  left-padded IDs (`000124`), this should be `PadLeft`.
+- **Dates and numbers are parsed with the server's culture.** Run the app with US regional settings,
+  as MRI does, or `01/02/2024` may be read as 1 February.
 
 ---
 
@@ -133,8 +171,9 @@ Change the route to test other pages: `/budget`, `/cmmisc`.
 
 | Package | Purpose |
 |---|---|
-| MudBlazor 7.x | UI component library |
-| Dapper 2.x | Lightweight SQL data access |
-| ClosedXML 0.102 | XLSX file reading |
-| Microsoft.Data.SqlClient 5.x | SQL Server connectivity |
-| Serilog + sinks | Structured logging to console and rolling file |
+| MudBlazor 9 | UI component library |
+| Dapper 2 | Lightweight SQL data access |
+| ClosedXML 0.105 | XLSX file reading |
+| Microsoft.Data.SqlClient 8 | SQL Server connectivity |
+| Serilog.AspNetCore 10 | Structured logging to console and rolling file |
+| xUnit v3 | Unit tests |

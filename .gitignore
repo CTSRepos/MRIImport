@@ -36,3 +36,7 @@ artifacts/
 # OS
 .DS_Store
 Thumbs.db
+
+# Test results
+TestResults/
+*.trx

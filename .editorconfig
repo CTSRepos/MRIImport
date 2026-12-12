@@ -1,0 +1,23 @@
+root = true
+
+[*]
+indent_style = space
+insert_final_newline = true
+charset = utf-8
+
+[*.{cs,razor}]
+indent_size = 4
+
+[*.{json,xml,csproj,props,slnx}]
+indent_size = 2
+
+[*.cs]
+csharp_style_namespace_declarations = file_scoped:warning
+
+# Model properties mirror MRI column names (USER_DEFINED_ID1, JC_PHASECODE, ...).
+[src/MRIImport.Core/Models/*.cs]
+dotnet_diagnostic.CA1707.severity = none
+
+# Test method names use underscores.
+[tests/**/*.cs]
+dotnet_diagnostic.CA1707.severity = none

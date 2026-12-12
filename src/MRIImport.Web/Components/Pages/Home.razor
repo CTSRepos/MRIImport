@@ -1,0 +1,36 @@
+@page "/"
+
+@*
+    Landing page listing the imports. MRI links straight to each import, so users
+    normally never see this; it is handy for local development and support.
+*@
+
+<PageTitle>MRI Import</PageTitle>
+
+<MudPaper Elevation="2" Class="pa-6">
+    <MudText Typo="Typo.h5" Color="Color.Primary" Class="mb-4">MRI Import</MudText>
+    <MudList T="string" Dense>
+        @foreach (var (path, name, icon) in s_imports)
+        {
+            <MudListItem Href="@($"{path}{_query}")" Icon="@icon" Text="@name" />
+        }
+    </MudList>
+</MudPaper>
+
+@code {
+    private static readonly (string Path, string Name, string Icon)[] s_imports =
+    [
+        ("journal", "Journal Entries", Icons.Material.Outlined.AccountBalance),
+        ("budget", "Budgets", Icons.Material.Outlined.Savings),
+        ("cmmisc", "Tenant Charges", Icons.Material.Outlined.ReceiptLong),
+        ("cmrecc", "Recurring Charges", Icons.Material.Outlined.EventRepeat),
+    ];
+
+    [Inject]
+    private NavigationManager Navigation { get; set; } = default!;
+
+    private string _query = string.Empty;
+
+    // Keep ?db=...&UserId=... when following a link.
+    protected override void OnInitialized() => _query = new Uri(Navigation.Uri).Query;
+}

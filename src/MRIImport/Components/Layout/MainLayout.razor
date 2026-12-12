@@ -1,6 +1,9 @@
 @inherits LayoutComponentBase
 
-@* Frameless layout: no app bar or navigation, because MRI hosts the page in an iframe. *@
+@*
+    Frameless layout: no app bar or navigation, because MRI hosts the page in an iframe.
+    Colors, font and sizes follow MRI Web so the page blends in with the screens around it.
+*@
 
 <MudThemeProvider Theme="s_theme" />
 <MudPopoverProvider />
@@ -9,43 +12,63 @@
 
 <MudLayout>
     <MudMainContent>
-        <MudContainer MaxWidth="MaxWidth.Large" Class="py-4">
+        <MudContainer MaxWidth="MaxWidth.False" Class="px-4 py-3">
             @Body
         </MudContainer>
     </MudMainContent>
 </MudLayout>
 
 @code {
+    // Sampled from MRI Web: tab bar #10689D, headings #044D66, text #333,
+    // grid header #E0E0E0, input and button borders #ABB6C1.
     private static readonly MudTheme s_theme = new()
     {
         PaletteLight = new PaletteLight
         {
-            Primary = "#1976D2",
-            PrimaryDarken = "#1565C0",
-            PrimaryLighten = "#42A5F5",
-            Secondary = "#455A64",
-            AppbarBackground = "#1976D2",
-            Background = "#F5F7FA",
+            Primary = "#10689D",
+            PrimaryDarken = "#044D66",
+            PrimaryLighten = "#3D8BBE",
+            Secondary = "#5F6B76",
+            Info = "#10689D",
+            AppbarBackground = "#10689D",
+            Background = "#FFFFFF",
             Surface = "#FFFFFF",
-            TextPrimary = "#212121",
-            TextSecondary = "#616161",
+            TextPrimary = "#333333",
+            TextSecondary = "#5F6B76",
+            ActionDefault = "#162029",
+            Divider = "#E0E0E0",
+            LinesDefault = "#E0E0E0",
+            LinesInputs = "#ABB6C1",
+            TableLines = "#E0E0E0",
         },
         Typography = new Typography
         {
             Default = new DefaultTypography
             {
-                FontFamily = ["Roboto", "Helvetica", "Arial", "sans-serif"],
+                FontFamily = ["Noto Sans", "NotoSans", "sans-serif"],
                 FontSize = "0.875rem",
+                LineHeight = "1.4",
             },
             H5 = new H5Typography
             {
-                FontSize = "1.25rem",
-                FontWeight = "600",
+                FontSize = "1.5rem",
+                FontWeight = "300",
+            },
+            H6 = new H6Typography
+            {
+                FontSize = "1rem",
+                FontWeight = "400",
+            },
+            Button = new ButtonTypography
+            {
+                FontSize = "0.8125rem",
+                FontWeight = "400",
+                TextTransform = "none",
             },
         },
         LayoutProperties = new LayoutProperties
         {
-            DefaultBorderRadius = "8px",
+            DefaultBorderRadius = "3px",
         },
     };
 }

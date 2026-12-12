@@ -7,15 +7,18 @@
 
 <PageTitle>MRI Import</PageTitle>
 
-<MudPaper Elevation="2" Class="pa-6">
-    <MudText Typo="Typo.h5" Color="Color.Primary" Class="mb-4">MRI Import</MudText>
-    <MudList T="string" Dense>
-        @foreach (var (path, name, icon) in s_imports)
-        {
-            <MudListItem Href="@($"{path}{_query}")" Icon="@icon" Text="@name" />
-        }
-    </MudList>
-</MudPaper>
+<h1 class="mri-page-title">MRI Import</h1>
+
+<nav class="mri-tabbar" aria-label="Imports">
+    <span class="mri-tab mri-tab--active" aria-current="page">Imports</span>
+</nav>
+
+<MudList T="string" Dense>
+    @foreach (var (path, name, icon) in s_imports)
+    {
+        <MudListItem Href="@($"{path}{_query}")" Icon="@icon" IconColor="Color.Primary" Text="@name" />
+    }
+</MudList>
 
 @code {
     private static readonly (string Path, string Name, string Icon)[] s_imports =

@@ -4,39 +4,34 @@
 
 @if (Result.Success)
 {
-    <MudAlert Severity="Severity.Success" Variant="Variant.Filled" Class="mb-3"
+    <MudAlert Severity="Severity.Success" Variant="Variant.Text" Dense Class="mri-alert mb-3"
               ShowCloseIcon CloseIconClicked="OnClose">
         @Result.Message
     </MudAlert>
 }
 else if (Result.Errors.Count > 0)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Class="mb-3"
+    <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense Class="mri-alert mb-3"
               ShowCloseIcon CloseIconClicked="OnClose">
         @Result.Message
     </MudAlert>
 
     <MudDataGrid T="ImportError" Items="Result.Errors" QuickFilter="QuickFilter"
-                 Dense Hover Striped SortMode="SortMode.Single" RowsPerPage="25" Elevation="1">
+                 Dense Hover SortMode="SortMode.Single" RowsPerPage="25" Elevation="0" Class="mri-grid mb-3">
         <ToolBarContent>
             <MudStack Row AlignItems="AlignItems.Center" Spacing="1">
-                <MudIcon Icon="@Icons.Material.Filled.ErrorOutline" Color="Color.Warning" />
-                <MudText Typo="Typo.subtitle1">Validation errors</MudText>
-                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">
-                    @Result.Errors.Count
-                </MudChip>
+                <h2 class="mri-section-title mb-0">Validation Errors (@Result.Errors.Count)</h2>
             </MudStack>
             <MudSpacer />
             <MudTextField @bind-Value="_search" Placeholder="Search errors" Adornment="Adornment.Start"
+                          Variant="Variant.Outlined" Margin="Margin.Dense"
                           AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Small"
-                          Immediate Clearable Class="mt-0" Style="max-width:320px;" />
+                          Immediate Clearable Class="mt-0 flex-grow-0" Style="width:300px;" />
         </ToolBarContent>
         <Columns>
-            <PropertyColumn Property="e => e.LineNumber" Title="Row" HeaderStyle="width:110px;">
+            <PropertyColumn Property="e => e.LineNumber" Title="Row" HeaderStyle="width:90px;">
                 <CellTemplate>
-                    <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">
-                        @(context.Item.LineNumber > 0 ? $"Row {context.Item.LineNumber}" : "File")
-                    </MudChip>
+                    @(context.Item.LineNumber > 0 ? context.Item.LineNumber.ToString(System.Globalization.CultureInfo.CurrentCulture) : "File")
                 </CellTemplate>
             </PropertyColumn>
             <PropertyColumn Property="e => e.Message" Title="Error" />
@@ -48,14 +43,14 @@ else if (Result.Errors.Count > 0)
 }
 else
 {
-    <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Class="mb-3"
+    <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense Class="mri-alert mb-3"
               ShowCloseIcon CloseIconClicked="OnClose">
         @Result.Message
     </MudAlert>
 
     @if (!string.IsNullOrWhiteSpace(Result.TechnicalDetail))
     {
-        <MudExpansionPanels Class="mb-3">
+        <MudExpansionPanels Elevation="0" Outlined Class="mb-3">
             <MudExpansionPanel Text="Technical details">
                 <pre class="technical-detail">@Result.TechnicalDetail</pre>
             </MudExpansionPanel>

@@ -16,74 +16,66 @@
 
 <PageTitle>@Title</PageTitle>
 
-<MudPaper Elevation="2" Class="pa-6 mb-4">
+<h1 class="mri-page-title">@Title</h1>
 
-    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
-        <MudStack Row AlignItems="AlignItems.Center" Spacing="1">
-            <MudText Typo="Typo.h5" Color="Color.Primary">@Title</MudText>
-            @if (Help is not null)
-            {
-                <MudTooltip Text="Import instructions">
-                    <MudIconButton Icon="@Icons.Material.Outlined.Info" Size="Size.Small"
-                                   aria-label="Import instructions" OnClick="() => _helpOpen = true" />
-                </MudTooltip>
-            }
-        </MudStack>
-
-        @if (_templateUrl is not null)
-        {
-            <MudButton Href="@_templateUrl" Target="_blank" Variant="Variant.Text" Color="Color.Primary"
-                       StartIcon="@Icons.Material.Outlined.Download" Size="Size.Small">
-                Download template
-            </MudButton>
-        }
-    </MudStack>
-
-    <MudDivider Class="mb-4" />
-
-    @if (Fields is not null)
+<nav class="mri-tabbar" aria-label="Import">
+    <span class="mri-tab mri-tab--active" aria-current="page">Import</span>
+    <span class="mri-tabbar__spacer"></span>
+    @if (Help is not null)
     {
-        <div class="mb-4">@Fields</div>
+        <button type="button" class="mri-tab" @onclick="() => _helpOpen = true">
+            <MudIcon Icon="@Icons.Material.Outlined.Info" /> Instructions
+        </button>
     }
+    @if (_templateUrl is not null)
+    {
+        <a class="mri-tab" href="@_templateUrl" target="_blank">
+            <MudIcon Icon="@Icons.Material.Outlined.Download" /> Download template
+        </a>
+    }
+</nav>
 
-    <MudFileUpload T="IBrowserFile" @ref="_upload" FilesChanged="OnFileSelected" Accept=".xlsx,.xls,.csv"
-                   DragAndDrop @bind-Dragging="_dragging" Disabled="_isImporting">
-        <CustomContent>
-            <MudPaper Outlined Class="@DropZoneClass" @onclick="context.OpenFilePickerAsync">
-                @if (_file is null)
-                {
-                    <MudStack AlignItems="AlignItems.Center" Spacing="1">
-                        <MudIcon Icon="@Icons.Material.Outlined.CloudUpload" Size="Size.Large" Color="Color.Primary" />
-                        <MudText Typo="Typo.body1">Drag and drop an import file here, or click to browse</MudText>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">
-                            .xlsx (worksheet named IMPORT) or .csv, up to @FormatFileSize(Options.Value.MaxUploadBytes)
-                        </MudText>
-                    </MudStack>
-                }
-                else
-                {
-                    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.Center">
-                        <MudIcon Icon="@Icons.Material.Outlined.Description" Color="Color.Primary" />
-                        <MudText Typo="Typo.body1">@_file.Name</MudText>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">(@FormatFileSize(_file.Size))</MudText>
-                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="Remove file"
-                                       Disabled="_isImporting" OnClick="ClearFileAsync" />
-                    </MudStack>
-                }
-            </MudPaper>
-        </CustomContent>
-        @* The drop zone already shows the chosen file; suppress MudBlazor's own file chips. *@
-        <SelectedTemplate />
-    </MudFileUpload>
+@if (Fields is not null)
+{
+    <div class="mb-4">@Fields</div>
+}
 
-</MudPaper>
+<MudFileUpload T="IBrowserFile" @ref="_upload" FilesChanged="OnFileSelected" Accept=".xlsx,.xls,.csv"
+               DragAndDrop @bind-Dragging="_dragging" Disabled="_isImporting">
+    <CustomContent>
+        <MudPaper Outlined Class="@DropZoneClass" @onclick="context.OpenFilePickerAsync">
+            @if (_file is null)
+            {
+                <MudStack AlignItems="AlignItems.Center" Spacing="1">
+                    <MudIcon Icon="@Icons.Material.Outlined.CloudUpload" Color="Color.Primary" />
+                    <MudText Typo="Typo.body2">Drag and drop an import file here, or <span class="mri-link">browse</span></MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                        .xlsx (worksheet named IMPORT) or .csv, up to @FormatFileSize(Options.Value.MaxUploadBytes)
+                    </MudText>
+                </MudStack>
+            }
+            else
+            {
+                <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.Center" Spacing="2">
+                    <MudIcon Icon="@Icons.Material.Outlined.Description" Color="Color.Primary" />
+                    <MudText Typo="Typo.body2">@_file.Name</MudText>
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">(@FormatFileSize(_file.Size))</MudText>
+                    <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="Remove file"
+                                   Disabled="_isImporting" OnClick="ClearFileAsync" />
+                </MudStack>
+            }
+        </MudPaper>
+    </CustomContent>
+    @* The drop zone already shows the chosen file; suppress MudBlazor's own file chips. *@
+    <SelectedTemplate />
+</MudFileUpload>
 
-<MudStack Row AlignItems="AlignItems.Center" Spacing="3" Class="mb-4">
-    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Upload"
+<MudStack Row AlignItems="AlignItems.Center" Spacing="3" Class="mt-3 mb-4">
+    <MudButton Class="mri-btn mri-btn--primary" Variant="Variant.Text" DropShadow="false"
                Disabled="!ReadyToImport" OnClick="RunImportAsync">
         @if (_isImporting)
         {
-            <MudProgressCircular Size="Size.Small" Indeterminate Class="mr-2" />
+            <MudProgressCircular Size="Size.Small" Indeterminate Class="mr-2" Style="width:14px;height:14px;" />
             <span>Importing…</span>
         }
         else
@@ -107,9 +99,9 @@
     <ImportResultPanel Result="_result" OnClose="() => _result = null" />
 }
 
-<MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-6">
+<div class="mri-footer">
     Server: @s_serverName &nbsp;|&nbsp; User: @UserId &nbsp;|&nbsp; DB: @Db
-</MudText>
+</div>
 
 @if (Help is not null)
 {
@@ -117,14 +109,14 @@
         <TitleContent>
             <MudStack Row AlignItems="AlignItems.Center" Spacing="2">
                 <MudIcon Icon="@Icons.Material.Outlined.Info" Color="Color.Primary" />
-                <MudText Typo="Typo.h6">@Title</MudText>
+                <MudText Typo="Typo.h6" Style="color:var(--mri-heading);">@Title</MudText>
             </MudStack>
         </TitleContent>
         <DialogContent>
             <div class="import-help">@Help</div>
         </DialogContent>
         <DialogActions>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => _helpOpen = false">Close</MudButton>
+            <MudButton Class="mri-btn" Variant="Variant.Text" OnClick="() => _helpOpen = false">Close</MudButton>
         </DialogActions>
     </MudDialog>
 }
@@ -175,7 +167,7 @@
     private bool ReadyToImport => _file is not null && CanImport && !_isImporting;
 
     private string DropZoneClass =>
-        "drop-zone pa-6 d-flex justify-center align-center" + (_dragging ? " drop-zone--dragging" : "");
+        "drop-zone pa-4 d-flex justify-center align-center" + (_dragging ? " drop-zone--dragging" : "");
 
     protected override void OnInitialized()
     {

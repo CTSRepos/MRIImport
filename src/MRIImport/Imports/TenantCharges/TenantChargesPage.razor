@@ -20,15 +20,13 @@
     <Fields>
         <MudGrid Spacing="3">
             <MudItem xs="12" sm="6">
-                <MudTextField @bind-Value="_description" Label="Batch Description" Variant="Variant.Outlined"
-                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.Description"
+                <MudTextField @bind-Value="_description" Label="Batch Description" Variant="Variant.Outlined" Margin="Margin.Dense"
                               Required RequiredError="Batch description is required."
                               MaxLength="50" Counter="50" Immediate
                               HelperText="A short description for this charge batch" />
             </MudItem>
             <MudItem xs="12" sm="4">
-                <MudDatePicker @bind-Date="_batchDate" Label="Batch Date" Variant="Variant.Outlined"
-                               Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.CalendarToday"
+                <MudDatePicker @bind-Date="_batchDate" Label="Batch Date" Variant="Variant.Outlined" Margin="Margin.Dense"
                                Required RequiredError="Batch date is required."
                                DateFormat="MM/dd/yyyy" Editable
                                HelperText="The posting date for this batch" />

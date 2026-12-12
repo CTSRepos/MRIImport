@@ -12,6 +12,11 @@
 
 <PageTitle>@Title</PageTitle>
 
+@if (_result is not null)
+{
+    <ImportBanner Result="_result" OnClose="() => _result = null" />
+}
+
 <h1 class="mri-page-title">@Title</h1>
 
 <nav class="mri-tabbar" aria-label="Import">
@@ -95,7 +100,7 @@
 
 @if (_result is not null)
 {
-    <ImportResultPanel Result="_result" OnClose="() => _result = null" />
+    <ImportResultPanel Result="_result" />
 }
 
 <div class="mri-footer">

@@ -1,0 +1,46 @@
+@*
+    The result banner at the top of the page, styled like a Bootstrap alert:
+    green for success, yellow for validation errors, red for failures, with a close button.
+    It takes focus when it appears, so the page scrolls to it and screen readers announce it.
+*@
+
+<div @ref="_banner" class="@($"mri-banner mri-banner--{Kind}")" role="alert" tabindex="-1">
+    <MudIcon Icon="@Icon" Class="mri-banner__icon" />
+    <div class="mri-banner__text">
+        <strong>@Result.Message</strong>@Hint
+    </div>
+    <button type="button" class="mri-banner__close" aria-label="Close" @onclick="OnClose">&times;</button>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public ImportResult Result { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    private ElementReference _banner;
+    private ImportResult? _shown;
+
+    private string Hint =>
+        Result.Errors.Count == 1 ? " 1 error is listed below the Import button."
+        : Result.Errors.Count > 1 ? $" {Result.Errors.Count} errors are listed below the Import button."
+        : !Result.Success && !string.IsNullOrWhiteSpace(Result.TechnicalDetail) ? " See \"Technical details\" below the Import button."
+        : string.Empty;
+
+    private string Kind => Result.Success ? "success" : Result.Errors.Count > 0 ? "warning" : "danger";
+
+    private string Icon => Result.Success ? Icons.Material.Filled.CheckCircle
+                         : Result.Errors.Count > 0 ? Icons.Material.Filled.Warning
+                         : Icons.Material.Filled.Error;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Focus each new result once (scrolls it into view inside the MRI frame).
+        if (!ReferenceEquals(_shown, Result))
+        {
+            _shown = Result;
+            await _banner.FocusAsync();
+        }
+    }
+}

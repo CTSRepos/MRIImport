@@ -1,21 +1,10 @@
 @*
-    The result banner: success, validation errors (searchable grid), or failure with technical details.
+    The details under the Import button: the searchable grid of validation errors, or the technical
+    details of a failure. The message itself is in ImportBanner at the top of the page.
 *@
 
-@if (Result.Success)
+@if (Result.Errors.Count > 0)
 {
-    <MudAlert Severity="Severity.Success" Variant="Variant.Text" Dense Class="mri-alert mb-3"
-              ShowCloseIcon CloseIconClicked="OnClose">
-        @Result.Message
-    </MudAlert>
-}
-else if (Result.Errors.Count > 0)
-{
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Text" Dense Class="mri-alert mb-3"
-              ShowCloseIcon CloseIconClicked="OnClose">
-        @Result.Message
-    </MudAlert>
-
     <MudDataGrid T="ImportError" Items="Result.Errors" QuickFilter="QuickFilter"
                  Dense Hover SortMode="SortMode.Single" RowsPerPage="25" Elevation="0" Class="mri-grid mb-3">
         <ToolBarContent>
@@ -41,29 +30,18 @@ else if (Result.Errors.Count > 0)
         </PagerContent>
     </MudDataGrid>
 }
-else
+else if (!Result.Success && !string.IsNullOrWhiteSpace(Result.TechnicalDetail))
 {
-    <MudAlert Severity="Severity.Error" Variant="Variant.Text" Dense Class="mri-alert mb-3"
-              ShowCloseIcon CloseIconClicked="OnClose">
-        @Result.Message
-    </MudAlert>
-
-    @if (!string.IsNullOrWhiteSpace(Result.TechnicalDetail))
-    {
-        <MudExpansionPanels Elevation="0" Outlined Class="mb-3">
-            <MudExpansionPanel Text="Technical details">
-                <pre class="technical-detail">@Result.TechnicalDetail</pre>
-            </MudExpansionPanel>
-        </MudExpansionPanels>
-    }
+    <MudExpansionPanels Elevation="0" Outlined Class="mb-3">
+        <MudExpansionPanel Text="Technical details">
+            <pre class="technical-detail">@Result.TechnicalDetail</pre>
+        </MudExpansionPanel>
+    </MudExpansionPanels>
 }
 
 @code {
     [Parameter, EditorRequired]
     public ImportResult Result { get; set; } = default!;
-
-    [Parameter]
-    public EventCallback OnClose { get; set; }
 
     private string? _search;
 

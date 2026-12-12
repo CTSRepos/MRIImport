@@ -95,9 +95,14 @@ The site root (`/`) lists the imports, which is handy for development and suppor
 
 ### Templates
 
-The "Download template" button appears only when the template file exists in
-`src/MRIImport/wwwroot/templates/`. Expected names:
+Each import page has a "Download template" link in its tab bar. The templates live in
+`src/MRIImport/wwwroot/templates/`:
 `JOURNAL_UPLOAD_TEMPLATE.xlsx`, `BUDGET_UPLOAD_TEMPLATE.xlsx`, `CMMISC_UPLOAD_TEMPLATE.xlsx`, `CMRECC_UPLOAD_TEMPLATE.xlsx`.
+
+Each has an **Instructions** sheet (steps, and every column with its rules) and an **IMPORT**
+sheet with the column headers and sample rows. Required columns have blue headers. Edit them
+in Excel as needed; `TemplateTests` checks that every IMPORT column is one the import knows
+and that the sample rows read and validate. The link only shows if the file exists.
 
 ---
 

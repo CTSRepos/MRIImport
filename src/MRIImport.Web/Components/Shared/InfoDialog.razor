@@ -1,0 +1,27 @@
+@* Help text for an import, one paragraph per entry. *@
+
+<MudDialog>
+    <TitleContent>
+        <MudStack Row AlignItems="AlignItems.Center" Spacing="2">
+            <MudIcon Icon="@Icons.Material.Outlined.Info" Color="Color.Primary" />
+            <MudText Typo="Typo.h6">@MudDialog.Title</MudText>
+        </MudStack>
+    </TitleContent>
+    <DialogContent>
+        @foreach (var paragraph in Paragraphs)
+        {
+            <MudText Typo="Typo.body2" Class="mb-2">@paragraph</MudText>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => MudDialog.Close()">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter]
+    public IReadOnlyList<string> Paragraphs { get; set; } = [];
+}

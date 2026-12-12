@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MRIImport.Core/MRIImport.Core.csproj" />
+    <Project Path="src/MRIImport.Web/MRIImport.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MRIImport.Core.Tests/MRIImport.Core.Tests.csproj" />
+  </Folder>
+</Solution>

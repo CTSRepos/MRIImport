@@ -35,6 +35,14 @@ public class ModelAndDataTests
     }
 
     [Theory]
+    [InlineData(124, 6, "000124")]
+    [InlineData(1, 6, "000001")]
+    [InlineData(123456, 6, "123456")]
+    [InlineData(124, 0, "124")] // field length not found in MRIField: no padding
+    public void FormatSequenceId_pads_on_the_left(int sequence, int length, string expected) =>
+        Assert.Equal(expected, MriDb.FormatSequenceId(sequence, length));
+
+    [Theory]
     [InlineData("BCP_PROD", "prod")]
     [InlineData("UNKNOWN", "default")]
     [InlineData(null, "default")]

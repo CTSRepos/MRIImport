@@ -6,6 +6,13 @@ namespace MRIImport.Core.Data;
 public sealed partial class MriDb
 {
     /// <summary>
+    /// Formats a sequence number as an MRI ID: zero-padded on the left to the field length
+    /// (sequence 124 in a 6-character field gives <c>000124</c>).
+    /// </summary>
+    internal static string FormatSequenceId(int sequence, int fieldLength) =>
+        sequence.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(fieldLength, '0');
+
+    /// <summary>
     /// Creates a CMBTCH batch header (numbered from MRISEQ 'CMBATCH') and inserts the
     /// CMMISC rows into it, all in one transaction. Returns the new batch ID.
     /// </summary>
@@ -22,8 +29,8 @@ public sealed partial class MriDb
             var mriseq = await GetLastUsedSeqAsync(cn, tx, "CMBATCH");
             var batchIdLen = await GetFieldLengthAsync(cn, tx, "CMBTCH", "CMBATCHID");
 
-            // NOTE: PadRight is carried over from the original implementation; see README "Known issues".
-            var batchId = (mriseq + 1).ToString(System.Globalization.CultureInfo.InvariantCulture).PadRight(batchIdLen, '0');
+            var nextSeq = mriseq + 1;
+            var batchId = FormatSequenceId(nextSeq, batchIdLen);
 
             await cn.ExecuteAsync("""
                 INSERT INTO CMBTCH (CMBATCHID, TYPE, STATUS, BATCHDATE, DESCRPTN, CONTENT, INPROGRESS, JOBCOST)
@@ -34,7 +41,7 @@ public sealed partial class MriDb
 
             await cn.ExecuteAsync(
                 "UPDATE MRISEQ SET LASTUSED = @P1 WHERE SEQID = 'CMBATCH'",
-                new { P1 = Convert.ToInt32(batchId, System.Globalization.CultureInfo.InvariantCulture) }, tx);
+                new { P1 = nextSeq }, tx);
 
             await cn.ExecuteAsync("""
                 INSERT INTO CMMISC

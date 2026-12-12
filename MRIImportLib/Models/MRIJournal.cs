@@ -8,7 +8,7 @@ namespace MRILib.Models
 {
     public class MRIJournal : IMRITable
     {
-        public string TableName { get { return "JOURNAL"; } }
+        public string TableName { get; set; } = "JOURNAL";
         public int LineNumber { get; set; }
         public string UpdateQuery { get; set; } 
         public void SetProperty(string propertyName, string value, int row, int coll)
@@ -128,8 +128,8 @@ namespace MRILib.Models
         public string USER_DEFINED_ID19 { get; set; } 
         public string USER_DEFINED_VAL19 { get; set; } 
         public string USER_DEFINED_ID20 { get; set; } 
-        public string USER_DEFINED_VAL20 { get; set; } 
-
+        public string USER_DEFINED_VAL20 { get; set; }
+        public string BALFOR { get; set; } = "N";
 
 
     }

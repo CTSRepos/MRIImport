@@ -25,7 +25,7 @@ namespace MRIImport.Pages
         List<MRIDepartment> _DepartmentList = new List<MRIDepartment>();
         List<MRIBasis> _BasisList = new List<MRIBasis>();
         List<MRIBudget> _BudgetList = new List<MRIBudget>();
-        // List<LockedBudgets> _LockedBuidgets = 
+        List<MRIBudget> _LockedBudgets = new List<MRIBudget>();
         MRIDB _MRIDB;
         XLSDB _XLSDB;
         XLSDBResult XLSDBData;
@@ -172,6 +172,7 @@ namespace MRIImport.Pages
                 Serilog.Log.Error(ex.Message);
             }
 
+
             //make sure the entityid are padded and upper case
             if(status)
             {
@@ -253,6 +254,29 @@ namespace MRIImport.Pages
                 Serilog.Log.Error(ex.Message);
             }
 
+            //get the locked budgets
+            try
+            {
+                if (status)
+                {
+                    _LockedBudgets = _MRIDB.GetMRILockedBudgetsList();
+                    status = _MRIDB.LastActionSucessFul;
+                    if (!status)
+                    {
+                        ErrorMessage = _MRIDB.LastActionMessage;
+                        MoreInfoSource = _MRIDB.MoreInfoSource;
+                        MoreInfoMessage = _MRIDB.MoreInfoMessage;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorMessage = "Error getting Locked Budgets.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "OnPost()";
+                status = false;
+                Serilog.Log.Error(ex.Message);
+            }
 
             try
             {
@@ -374,9 +398,13 @@ namespace MRIImport.Pages
                         }
                     }
 
-
-                    //Check if Budget is locked
-                    //
+                    //check if the budget is locked
+                    if(_LockedBudgets.Where(_=>_.ENTITYID== j.ENTITYID && _.BUDTYPE == j.BUDTYPE && _.DEPARTMENT == j.DEPARTMENT && _.PERIOD == j.PERIOD && _.BASIS==j.BASIS).Count() > 0)
+                    {
+                        ErrorMessage = "Can not import locked budget.";
+                        ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Budget is locked in MRI - can't overwrite." });
+                        status = false;
+                    }
                 }
 
                 if (status)

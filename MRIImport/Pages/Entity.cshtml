@@ -1,0 +1,37 @@
+﻿@page
+@model MRIImport.Pages.EntityModel
+@{
+    ViewData["Title"] = "Import Entities";
+}
+<script type="text/javascript">
+    $(document).ready(
+        function () {
+            $('input:file').change(
+                function () {
+                    if ($(this).val()) {
+                        $('#btn1').removeAttr('disabled');
+                    }
+                }
+            );
+        });
+</script>
+
+<script type="text/javascript">
+    function validateform() {
+    }
+</script>
+
+<!-- Update Check Box (hidden) updating takes too long-->
+<div class="input-group" style="margin-top:25px;">
+    <div class="form-check form-switch" hidden>
+        <input class="form-check-input" type="checkbox" id="updateBudget" name="updateBudget">
+        <label class="form-check-label" for="updateBudget">Update Budget if it already exists</label>
+    </div>
+</div>
+
+<div class="input-group row mt-3 float-left">
+    <!-- Template-->
+    <div class="col-5 float-left">
+        <a href="BUDGET_UPLOAD_TEMPLATE.xlsx">Download Template and Instructions</a>
+    </div>
+</div>

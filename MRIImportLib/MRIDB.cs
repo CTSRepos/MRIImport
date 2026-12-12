@@ -124,6 +124,36 @@ namespace MRILib
             return list;
         }
 
+        public List<MRIBudget> GetMRILockedBudgetsList()
+        {
+            LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);
+            Serilog.Log.Information("Getting Locked Budget List");
+            LastActionSucessFul = true;
+            LastActionMessage = null;
+            List<MRIBudget> list = new List<MRIBudget>();
+            var sql = @"
+                    SELECT DISTINCT RTRIM(ENTITYID) ENTITYID
+                                    ,RTRIM(BUDTYPE) BUDTYPE 
+                                    ,RTRIM(DEPARTMENT) DEPARTMENT
+                                    ,RTRIM(PERIOD) PERIOD
+                                    ,RTRIM(BASIS) BASIS FROM BUDGETS (NOLOCK) 
+                    WHERE 1=1 and LOCKED='Y'";
+            try
+            {
+                list = _cn.Query<MRIBudget>(sql).ToList();
+            }
+            catch (SqlException ex)
+            {
+                LastActionMessage = "Could not load Locked Budget list.";
+                MoreInfoMessage = ex.Message;
+                MoreInfoSource = "MRIDB.GetMRILockedBudgetsList()";
+                LastActionSucessFul = false;
+                Serilog.Log.Error(ex.Message, sql);
+            }
+            Serilog.Log.Information("Leaving GetMRILockedBudgetsList()");
+            return list;
+        }
+
         public List<MRIBudgetType> GetMRIBudgetTypeList()
         {
             LogContext.PushProperty("Method", System.Reflection.MethodBase.GetCurrentMethod().Name);

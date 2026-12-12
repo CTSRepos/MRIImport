@@ -10,6 +10,7 @@ using MRIImport.Models;
 using CTSCore;
 using Serilog.Core;
 using Serilog.Context;
+using DocumentFormat.OpenXml.Spreadsheet;
 
 namespace MRIImport.Pages.Shared
 {
@@ -525,10 +526,35 @@ namespace MRIImport.Pages.Shared
                     {
                         Serilog.Log.Information($"row...{j.LineNumber} Period < Max Period");
                     }
+                    //check for valid source
+                    if (j.SOURCE=="AP" || j.SOURCE=="CM" || j.SOURCE=="RM" || j.SOURCE=="AR" || j.SOURCE=="JC")
+                    {
+                        ErrorMessage = "File not imported due to invalid souorce. Cannot use sources AP, CM, RM, AR, JC";
+                        ErrorLog.Add(new ErrorLog { LineNumber = j.LineNumber, Message = $"Invalid Source" });
+                        status = false;
+                        Serilog.Log.Information($"row...{j.LineNumber} invalid source");
+                    }
+                    else
+                    {
+                        Serilog.Log.Information($"row...{j.LineNumber} valid Source");
+                    }
+
+                    var sourceErros = from x in _JournalList
+                                      where x.REF == j.REF
+                                      where x.SOURCE != j.SOURCE
+                                      select x;
+                    if(sourceErros.Count() > 0)
+                    {
+                        ErrorMessage = "File not imported due to Invalid Source. All sources must be the same for the same reference number";
+                        status = false;
+                        Serilog.Log.Information($"Invalid Source"); 
+                    }
 
                 }
 
+
                 
+
                 //make sure the entries balance
                 if (status)
                 {
@@ -546,6 +572,27 @@ namespace MRIImport.Pages.Shared
                             ErrorLog.Add(new ErrorLog { LineNumber = 0, Message = $"Ref {jref} is out of balance by ${total.ToString("#,##0.00")}." });
                             status = false;
                             Serilog.Log.Information($"Ref {jref} is out of balance by ${total.ToString("#,##0.00")}.");
+                        }
+                    }
+                }
+
+                //make sure the entries balance - ENTITYID
+                if (status)
+                {
+                    var entities = _JournalList.Select(a => a.ENTITYID).Distinct();
+                    foreach (var ent in entities)
+                    {
+                        double total = 0;
+                        foreach (var a in _JournalList.Where(a => a.ENTITYID == ent).Select(x => x.AMT))
+                        {
+                            total += Math.Round(Convert.ToDouble(a), 2);
+                        }
+                        if (Math.Round(total, 2) != 0)
+                        {
+                            ErrorMessage = "File not imported due to validation errors.";
+                            ErrorLog.Add(new ErrorLog { LineNumber = 0, Message = $"Entity {ent} is out of balance by ${total.ToString("#,##0.00")}." });
+                            status = false;
+                            Serilog.Log.Information($"Entity {ent} is out of balance by ${total.ToString("#,##0.00")}.");
                         }
                     }
                 }

@@ -15,6 +15,7 @@
 </head>
 
 <body>
+    <div id="app-loading" class="app-loading">Loading…</div>
     <Routes @rendermode="PageRenderMode" />
 
     <div id="blazor-error-ui" data-nosnippet>
@@ -33,8 +34,11 @@
     [CascadingParameter]
     private HttpContext HttpContext { get; set; } = default!;
 
-    // Everything is interactive (Server) except pages marked [ExcludeFromInteractiveRouting],
-    // such as the error page, which render as static HTML.
+    // Every page runs in the browser (WebAssembly) except pages marked [ExcludeFromInteractiveRouting],
+    // such as the error page, which render as static HTML. Not prerendered: the page appears once
+    // the app has loaded in the browser (cached after the first visit); "Loading…" shows until then.
+    private static readonly IComponentRenderMode s_browser = new InteractiveWebAssemblyRenderMode(prerender: false);
+
     private IComponentRenderMode? PageRenderMode =>
-        HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;
+        HttpContext.AcceptsInteractiveRouting() ? s_browser : null;
 }

@@ -1,11 +1,9 @@
 @page "/cmrecc"
-@using MRIImport.Imports.RecurringCharges
-@inject RecurringChargesImport Import
 
 @* Recurring charges. Called from MRI as /cmrecc?db=BCP_PROD&UserId=jsmith *@
 
 <ImportShell Title="Import Recurring Charges" Template="CMRECC_UPLOAD_TEMPLATE.xlsx"
-             OnImport="Import.RunAsync">
+             Import="cmrecc">
     <Help>
         <p>Upload an XLSX or CSV file to import recurring charges into MRI.</p>
         <p>The file must contain a worksheet named 'IMPORT' (XLSX) or be a standard CSV.</p>

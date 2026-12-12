@@ -215,6 +215,17 @@ html, body {
 
 /* ---------- Misc ---------- */
 
+/* Shown while the app loads in the browser; hidden once the layout has rendered. */
+.app-loading {
+    padding: 24px 16px;
+    color: #8A949D;
+    font-size: 14px;
+}
+
+body:has(.mud-layout) .app-loading {
+    display: none;
+}
+
 .mri-footer {
     color: #8A949D;
     font-size: 12px;

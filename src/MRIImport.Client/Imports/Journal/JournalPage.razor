@@ -1,11 +1,9 @@
 @page "/journal"
-@using MRIImport.Imports.Journal
-@inject JournalImport Import
 
 @* GL journal entries. Called from MRI as /journal?db=BCP_PROD&UserId=jsmith *@
 
 <ImportShell Title="Import Journal Entries" Template="JOURNAL_UPLOAD_TEMPLATE.xlsx"
-             OnImport="Import.RunAsync">
+             Import="journal">
     <Help>
         <p>Upload an XLSX or CSV file to import General Ledger journal entries into MRI.</p>
         <p>The file must contain a worksheet named 'IMPORT' (XLSX) or be a standard CSV.</p>

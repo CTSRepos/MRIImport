@@ -20,8 +20,11 @@ try
         .ReadFrom.Services(services)
         .Enrich.FromLogContext());
 
+    // The pages run in the browser (WebAssembly, project MRIImport.Client) and call the
+    // import API below over plain HTTP. Nothing is kept per user on the server, so behind
+    // a load balancer any request can go to WEB1 or WEB2, and no WebSockets are needed.
     builder.Services.AddRazorComponents()
-        .AddInteractiveServerComponents();
+        .AddInteractiveWebAssemblyComponents();
 
     builder.Services.AddMudServices();
 
@@ -35,9 +38,15 @@ try
         .Validate(o => !string.IsNullOrWhiteSpace(o.FileSavePath), "ApplicationSettings:FileSavePath is not configured.")
         .ValidateOnStart();
     builder.Services.AddSingleton<UploadStore>();
+
+    // Let uploads up to MaxUploadBytes through (IIS and ASP.NET Core default to about 30 MB).
+    var maxRequestBytes = builder.Configuration.GetValue($"{UploadOptions.SectionName}:MaxUploadBytes", 50L * 1024 * 1024) + 1024 * 1024;
+    builder.Services.Configure<IISServerOptions>(o => o.MaxRequestBodySize = maxRequestBytes);
+    builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = maxRequestBytes);
+    builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o => o.MultipartBodyLengthLimit = maxRequestBytes);
     builder.Services.AddSingleton<Database>();
 
-    // One line per import (each lives in its own folder under Imports/).
+    // One line per import (each lives in its own folder under Imports/; the API in Shared/ImportEndpoints.cs runs them).
     builder.Services.AddTransient<JournalImport>();
     builder.Services.AddTransient<BudgetImport>();
     builder.Services.AddTransient<TenantChargesImport>();
@@ -57,8 +66,10 @@ try
     app.UseAntiforgery();
 
     app.MapStaticAssets();
+    app.MapImportApi();
     app.MapRazorComponents<App>()
-        .AddInteractiveServerRenderMode();
+        .AddInteractiveWebAssemblyRenderMode()
+        .AddAdditionalAssemblies(typeof(MRIImport.Layout.MainLayout).Assembly);
 
     await app.RunAsync();
 }

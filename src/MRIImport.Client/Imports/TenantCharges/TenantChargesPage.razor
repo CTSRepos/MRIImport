@@ -1,6 +1,4 @@
 @page "/cmmisc"
-@using MRIImport.Imports.TenantCharges
-@inject TenantChargesImport Import
 
 @*
     Tenant charges. Called from MRI as /cmmisc?db=BCP_PROD&UserId=jsmith
@@ -9,7 +7,7 @@
 
 <ImportShell Title="Import Tenant Charges" Template="CMMISC_UPLOAD_TEMPLATE.xlsx"
              CanImport="!string.IsNullOrWhiteSpace(_description) && _batchDate is not null"
-             OnImport="request => Import.RunAsync(request, _batchDate!.Value, _description!.Trim())">
+             Import="cmmisc" Values="FormValues">
     <Help>
         <p>Upload an XLSX or CSV file to import miscellaneous tenant charges into MRI.</p>
         <p>The file must contain a worksheet named 'IMPORT' (XLSX) or be a standard CSV.</p>
@@ -38,4 +36,10 @@
 @code {
     private string? _description;
     private DateTime? _batchDate = DateTime.Today;
+
+    private Dictionary<string, string> FormValues() => new()
+    {
+        ["batchDescription"] = _description?.Trim() ?? string.Empty,
+        ["batchDate"] = _batchDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty,
+    };
 }

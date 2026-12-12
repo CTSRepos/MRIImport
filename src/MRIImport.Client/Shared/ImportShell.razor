@@ -1,17 +1,13 @@
 @implements IDisposable
-@using System.Data.Common
-@using Microsoft.Extensions.Options
-@inject UploadStore Uploads
-@inject IOptions<UploadOptions> Options
-@inject IWebHostEnvironment Environment
-@inject ILogger<ImportShell> Logger
+@inject ImportApi Api
 
 @*
-    The common page for every import. A page wraps its own inputs in this component and
-    supplies OnImport; the shell does the rest:
+    The common page for every import. A page puts its own inputs in Fields, names its import
+    (the server API path) and passes any extra values; the shell does the rest:
       title, help dialog, template link, file drop zone, Import button,
-      saving the upload, running the import, and showing the result.
+      uploading the file to the server, and showing the result.
     MRI calls each page as /<import>?db=<connection name>&UserId=<mri user>.
+    This runs in the browser; the import itself runs on the server (api/imports/{Import}).
 *@
 
 <PageTitle>@Title</PageTitle>
@@ -27,9 +23,9 @@
             <MudIcon Icon="@Icons.Material.Outlined.Info" /> Instructions
         </button>
     }
-    @if (_templateUrl is not null)
+    @if (TemplateUrl is not null)
     {
-        <a class="mri-tab" href="@_templateUrl" download="@Template">
+        <a class="mri-tab" href="@TemplateUrl" download="@Template">
             <MudIcon Icon="@Icons.Material.Outlined.Download" /> Download template
         </a>
     }
@@ -50,7 +46,7 @@
                     <MudIcon Icon="@Icons.Material.Outlined.CloudUpload" Color="Color.Primary" />
                     <MudText Typo="Typo.body2">Drag and drop an import file here, or <span class="mri-link">browse</span></MudText>
                     <MudText Typo="Typo.caption" Color="Color.Secondary">
-                        .xlsx (worksheet named IMPORT) or .csv, up to @FormatFileSize(Options.Value.MaxUploadBytes)
+                        .xlsx (worksheet named IMPORT) or .csv, up to @FormatFileSize(MaxUploadBytes)
                     </MudText>
                 </MudStack>
             }
@@ -100,7 +96,7 @@
 }
 
 <div class="mri-footer">
-    Server: @s_serverName &nbsp;|&nbsp; User: @UserId &nbsp;|&nbsp; DB: @Db &nbsp;|&nbsp; Build: @s_build
+    Server: @_server?.Server &nbsp;|&nbsp; User: @UserId &nbsp;|&nbsp; DB: @Db &nbsp;|&nbsp; Build: @_server?.Build
 </div>
 
 @if (Help is not null)
@@ -122,29 +118,17 @@
 }
 
 @code {
-    private static readonly string s_serverName = System.Net.Dns.GetHostName();
-
-    // Which build is running: the git commit (added by the SDK) and when the DLL was built.
-    private static readonly string s_build = BuildInfo();
-
-    private static string BuildInfo()
-    {
-        var assembly = typeof(ImportShell).Assembly;
-        var version = assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
-            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "";
-        var plus = version.IndexOf('+', StringComparison.Ordinal);
-        var commit = plus >= 0 ? version[(plus + 1)..] : "";
-        if (commit.Length > 7) commit = commit[..7];
-        var built = File.GetLastWriteTime(assembly.Location).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
-        return commit.Length > 0 ? $"{commit} ({built})" : built;
-    }
     private static readonly DialogOptions s_helpOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
 
     /// <summary>Page title, e.g. "Import Journal Entries".</summary>
     [Parameter, EditorRequired]
     public string Title { get; set; } = string.Empty;
 
-    /// <summary>Template file name under wwwroot/templates; the download button shows only if it exists.</summary>
+    /// <summary>The server import to run: api/imports/{Import}, e.g. "journal".</summary>
+    [Parameter, EditorRequired]
+    public string Import { get; set; } = string.Empty;
+
+    /// <summary>Template file name under wwwroot/templates; shown as a download link.</summary>
     [Parameter]
     public string? Template { get; set; }
 
@@ -156,13 +140,13 @@
     [Parameter]
     public RenderFragment? Fields { get; set; }
 
+    /// <summary>Extra values sent with the file, e.g. the batch description. Read when Import is clicked.</summary>
+    [Parameter]
+    public Func<IReadOnlyDictionary<string, string>>? Values { get; set; }
+
     /// <summary>False while required page inputs are missing; keeps the Import button disabled.</summary>
     [Parameter]
     public bool CanImport { get; set; } = true;
-
-    /// <summary>Runs the import. Exceptions are caught here and shown as an error banner.</summary>
-    [Parameter, EditorRequired]
-    public Func<ImportRequest, Task<ImportResult>> OnImport { get; set; } = default!;
 
     [SupplyParameterFromQuery(Name = "UserId")]
     private string? UserId { get; set; }
@@ -174,32 +158,31 @@
     private MudFileUpload<IBrowserFile>? _upload;
     private IBrowserFile? _file;
     private ImportResult? _result;
+    private ServerInfo? _server;
     private bool _isImporting;
     private bool _dragging;
     private bool _helpOpen;
-    private string? _templateUrl;
+
+    private string? TemplateUrl => Template is null ? null : $"templates/{Uri.EscapeDataString(Template)}";
+
+    private long MaxUploadBytes => _server?.MaxUploadBytes ?? ImportApi.DefaultMaxUploadBytes;
 
     private bool ReadyToImport => _file is not null && CanImport && !_isImporting;
 
     private string DropZoneClass =>
         "drop-zone pa-4 d-flex justify-center align-center" + (_dragging ? " drop-zone--dragging" : "");
 
-    protected override void OnInitialized()
-    {
-        if (Template is not null && Environment.WebRootFileProvider.GetFileInfo($"templates/{Template}").Exists)
-            _templateUrl = $"templates/{Uri.EscapeDataString(Template)}";
-    }
+    protected override async Task OnInitializedAsync() => _server = await Api.GetServerInfoAsync(_cts.Token);
 
     private void OnFileSelected(IBrowserFile? file)
     {
         _result = null;
         _file = file;
 
-        var max = Options.Value.MaxUploadBytes;
-        if (file is not null && file.Size > max)
+        if (file is not null && file.Size > MaxUploadBytes)
         {
             _result = ImportResult.Failed(
-                $"'{file.Name}' is {FormatFileSize(file.Size)}; the largest file accepted is {FormatFileSize(max)}.");
+                $"'{file.Name}' is {FormatFileSize(file.Size)}; the largest file accepted is {FormatFileSize(MaxUploadBytes)}.");
             _file = null;
         }
     }
@@ -220,37 +203,13 @@
         _result = null;
         StateHasChanged();
 
-        Logger.LogInformation("{Import}: {File} by {UserId} into {Db}", Title, file.Name, UserId, Db);
         try
         {
-            string savedPath;
-            await using (var stream = file.OpenReadStream(Options.Value.MaxUploadBytes, _cts.Token))
-            {
-                savedPath = await Uploads.SaveAsync(stream, file.Name, _cts.Token);
-            }
-
-            _result = await OnImport(new ImportRequest(savedPath, file.Name, Db ?? string.Empty, UserId ?? string.Empty));
-            Logger.LogInformation("{Import}: {Outcome} {Message} ({Errors} validation errors)",
-                Title, _result.Success ? "succeeded." : "failed.", _result.Message, _result.Errors.Count);
+            _result = await Api.RunAsync(Import, file, MaxUploadBytes, Db, UserId, Values?.Invoke(), _cts.Token);
         }
         catch (OperationCanceledException) when (_cts.IsCancellationRequested)
         {
             // The user left the page.
-        }
-        catch (ImportFileException ex)
-        {
-            _result = ImportResult.Failed(ex.Message);
-        }
-        catch (DbException ex)
-        {
-            // Every import writes in one transaction, so a database error means nothing was saved.
-            Logger.LogError(ex, "{Import}: database error", Title);
-            _result = ImportResult.Failed("The import failed with a database error. Nothing was saved.", ex.Message);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogError(ex, "{Import}: unexpected error", Title);
-            _result = ImportResult.Failed("An unexpected error occurred during the import.", ex.ToString());
         }
         finally
         {

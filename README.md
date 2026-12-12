@@ -1,6 +1,8 @@
 # MRIImport
 
-A .NET 10 Blazor Web App (Interactive Server) for importing XLSX / CSV files into MRI Software's SQL Server database.
+A .NET 10 Blazor Web App for importing XLSX / CSV files into MRI Software's SQL Server database.
+The pages run in the browser (Blazor WebAssembly) and call a small HTTP API on the server, so it
+works behind a load balancer (WEB1 / WEB2) without WebSockets or sticky sessions.
 UI built with [MudBlazor](https://mudblazor.com), data access with Dapper, logging with Serilog.
 Designed to run embedded inside an MRI iframe: no navigation chrome, no authentication layer.
 
@@ -14,32 +16,45 @@ MRIImport.slnx
 ├── Directory.Build.props        Shared settings: net10.0, nullable, analyzers, warnings as errors
 ├── Directory.Packages.props     Central package management: every NuGet version lives here
 │
-├── src/MRIImport/               The app (one project)
-│   ├── Program.cs               Services: shared helpers + one line per import
-│   ├── Components/              App shell: App, Routes, MainLayout, Home, NotFound, Error
-│   │
-│   ├── Shared/                  Small helpers every import uses
+├── src/MRIImport.Client/        The pages; they run in the browser (WebAssembly)
+│   ├── Program.cs               MudBlazor + the HttpClient for the import API
+│   ├── Routes.razor, Layout/, Pages/   Router, MainLayout (MRI theme), Home, NotFound
+│   ├── Shared/
 │   │   ├── ImportShell.razor        The common import page (see below)
 │   │   ├── ImportResultPanel.razor  Success banner / validation-error grid / failure banner
-│   │   ├── ImportResult.cs          ImportRequest, ImportResult, ImportError(s), ImportFileException
+│   │   ├── ImportApi.cs             Uploads the file to api/imports/{name}
+│   │   └── ImportResult.cs          ImportResult, ImportError, ServerInfo (shared with the server)
+│   └── Imports/                 One page per import
+│       ├── Journal/JournalPage.razor
+│       ├── Budget/BudgetPage.razor
+│       ├── TenantCharges/TenantChargesPage.razor
+│       └── RecurringCharges/RecurringChargesPage.razor
+│
+├── src/MRIImport/               The server: hosts the pages and runs the imports (deploy this one)
+│   ├── Program.cs               Services: shared helpers + one line per import
+│   ├── Components/              App.razor (HTML shell), Error page
+│   ├── Shared/
+│   │   ├── ImportEndpoints.cs       The API: api/info and api/imports/{name} (one line per import)
+│   │   ├── ImportResult.cs          ImportRequest, ImportErrors, ImportFileException
 │   │   ├── ImportRow.cs             Base for a spreadsheet row (just LineNumber)
 │   │   ├── SpreadsheetReader.cs     XLSX/CSV → List<TRow>, columns matched by name
 │   │   ├── Database.cs              Connection for ?db=, MRISEQ helpers, InsertSql<T>
 │   │   ├── UploadStore.cs           Audit copy of every uploaded file
 │   │   └── Text.cs                  IsBlank, IsDate, TrimUpper, ...
-│   │
-│   └── Imports/                 One self-contained folder per import
-│       ├── Journal/             JournalPage.razor, JournalRow.cs, JournalImport.cs
-│       ├── Budget/              BudgetPage.razor, BudgetRow.cs, BudgetImport.cs
-│       ├── TenantCharges/       TenantChargesPage.razor, TenantChargeRow.cs, TenantChargesImport.cs
-│       └── RecurringCharges/    RecurringChargesPage.razor, RecurringChargeRow.cs, RecurringChargesImport.cs
+│   ├── Imports/                 One folder per import: the rows, validation and SQL
+│   │   ├── Journal/             JournalRow.cs, JournalImport.cs
+│   │   ├── Budget/              BudgetRow.cs, BudgetImport.cs
+│   │   ├── TenantCharges/       TenantChargeRow.cs, TenantChargesImport.cs
+│   │   └── RecurringCharges/    RecurringChargeRow.cs, RecurringChargesImport.cs
+│   └── wwwroot/                 css, templates
 │
-└── tests/MRIImport.Tests/       One test file per import, plus reader and database helpers
+└── tests/MRIImport.Tests/       One test file per import, plus reader, templates and API JSON
 ```
 
 ### An import folder
 
-Each import is three files and owns everything about that import:
+Each import is three files: the page in `MRIImport.Client/Imports/Xxx/`, and the row and
+import classes in `MRIImport/Imports/Xxx/` (the page runs in the browser, the import on the server):
 
 | File | Contains |
 |---|---|
@@ -51,20 +66,21 @@ Each import is three files and owns everything about that import:
 
 ### The common page
 
-A page wraps its own inputs in `ImportShell` and hands it the import to run:
+A page wraps its own inputs in `ImportShell`, names its server import and passes any extra values:
 
 ```razor
 <ImportShell Title="Import Tenant Charges" Template="CMMISC_UPLOAD_TEMPLATE.xlsx"
              CanImport="_batchDate is not null"
-             OnImport="request => Import.RunAsync(request, _batchDate!.Value, _description!)">
+             Import="cmmisc" Values="FormValues">
     <Help> ...instructions... </Help>
     <Fields> ...page-specific inputs... </Fields>
 </ImportShell>
 ```
 
-The shell provides the title, help dialog, template link, file drop zone, Import button, the
-audit copy of the upload, and the result banner. It also turns exceptions into banners:
-an unreadable file shows its message; a database error shows
+The shell provides the title, help dialog, template link, file drop zone, Import button and the
+result banner. On Import it posts the file, `db`, `UserId` and the values to `api/imports/cmmisc`.
+`ImportEndpoints` on the server saves the audit copy, runs the import and turns exceptions into
+results: an unreadable file shows its message; a database error shows
 "The import failed with a database error. Nothing was saved." with the details underneath.
 
 ---
@@ -112,8 +128,10 @@ and that the sample rows read and validate. The link only shows if the file exis
 2. In the row class, list the spreadsheet columns.
 3. In the import class, write the look-ups, validation and SQL. Use `Database.InsertSql<TRow>("TABLE")`
    when the row's properties match a table's columns, or write the INSERT by hand.
-4. In the page, set the `@page` route, title, template name and help text.
-5. Register the import in `Program.cs`: `builder.Services.AddTransient<XxxImport>();`
+4. Copy the matching page under `src/MRIImport.Client/Imports/`; set the `@page` route, title,
+   `Import="xxx"`, template name and help text.
+5. Register the import in `Program.cs` (`builder.Services.AddTransient<XxxImport>();`) and add its
+   line to the `switch` in `Shared/ImportEndpoints.cs`: `"xxx" => services.GetRequiredService<XxxImport>().RunAsync(request),`
 6. Add validation tests in `tests/MRIImport.Tests`.
 
 ---
@@ -167,14 +185,24 @@ The launch profile opens `https://localhost:7180/journal?db=MRI_TEST&UserId=devu
 
 ## IIS deployment
 
-1. Install the **ASP.NET Core 10.0 Hosting Bundle** on the server
-2. Publish: `dotnet publish src/MRIImport -c Release -o publish`
+1. Install the **ASP.NET Core 10.0 Hosting Bundle** on each server, then restart IIS
+2. **Publish** (not just Build): `dotnet publish src/MRIImport -c Release -o C:\Publish\MRIImport`,
+   or Visual Studio → Publish. The output must contain `wwwroot\_framework` (the browser app),
+   `wwwroot\css`, `wwwroot\templates` and `web.config`. `bin\Release\...` is not deployable.
 3. Point an IIS application at the publish output; app pool = **No Managed Code**
-4. Enable **WebSockets** in IIS (Blazor Server uses them; it falls back to long polling otherwise)
-5. Make sure the app pool identity can write to `ApplicationSettings:FileSavePath`
+4. Make sure the app pool identity can write to `ApplicationSettings:FileSavePath` and the `logs` folder
+5. Put real connection strings in `appsettings.Production.json` on each server (publishing never overwrites it)
 
-The app is published as `MRIImport.dll` (it was `MRIImport.Web.dll` before the projects were merged);
-the `web.config` in the publish output already points at the new name.
+**Load balancing:** no WebSockets and no sticky sessions are needed. The pages run in the browser
+and every server call is a standalone HTTP request, so WEB1 and WEB2 can each answer any of them.
+The first visit downloads the browser app (a few MB, cached afterwards); "Loading…" shows meanwhile.
+
+**Upload size:** `web.config` raises IIS's request limit to just over 50 MB to match `MaxUploadBytes`.
+If you raise `MaxUploadBytes`, raise `maxAllowedContentLength` in `web.config` too.
+
+The page footer shows the server and the build (`Build: <commit> (<time>)`) to confirm what each server runs.
+
+The app works at the site root or in an IIS sub-application (e.g. `/MRIImport/`).
 
 Iframe embedding: the app suppresses the `X-Frame-Options` header that ASP.NET Core antiforgery
 would otherwise add, so MRI can frame it from another origin.
@@ -193,6 +221,7 @@ would otherwise add, so MRI can frame it from another origin.
 | Package | Purpose |
 |---|---|
 | MudBlazor 9 | UI component library |
+| Blazor WebAssembly 10 | Runs the pages in the browser |
 | Dapper 2 | Lightweight SQL data access |
 | ClosedXML 0.105 | XLSX file reading |
 | Microsoft.Data.SqlClient 8 | SQL Server connectivity |

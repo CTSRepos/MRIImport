@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <PackageReference Include="ClosedXML" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
     <PackageReference Include="Dapper" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="MudBlazor" />
@@ -9,6 +10,11 @@
     <PackageReference Include="Serilog.Settings.Configuration" />
     <PackageReference Include="Serilog.Sinks.Console" />
     <PackageReference Include="Serilog.Sinks.File" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The pages, which run in the browser. -->
+    <ProjectReference Include="..\MRIImport.Client\MRIImport.Client.csproj" />
   </ItemGroup>
 
   <ItemGroup>

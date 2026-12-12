@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+
+  <!--
+    The UI. It runs in the browser (WebAssembly), so the pages need no live connection to the
+    server: no WebSockets and no sticky sessions behind a load balancer. The only server calls
+    are plain HTTP requests (see Shared/ImportApi.cs). The server project hosts these files.
+  -->
+  <PropertyGroup>
+    <RootNamespace>MRIImport</RootNamespace>
+    <NoDefaultLaunchSettingsFile>true</NoDefaultLaunchSettingsFile>
+    <StaticWebAssetProjectMode>Default</StaticWebAssetProjectMode>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="MudBlazor" />
+  </ItemGroup>
+
+</Project>

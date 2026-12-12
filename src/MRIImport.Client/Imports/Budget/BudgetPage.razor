@@ -1,11 +1,9 @@
 @page "/budget"
-@using MRIImport.Imports.Budget
-@inject BudgetImport Import
 
 @* Budgets. Called from MRI as /budget?db=BCP_PROD&UserId=jsmith *@
 
 <ImportShell Title="Import Budgets" Template="BUDGET_UPLOAD_TEMPLATE.xlsx"
-             OnImport="request => Import.RunAsync(request, _updateExisting)">
+             Import="budget" Values="FormValues">
     <Help>
         <p>Upload an XLSX or CSV file to import budget data into MRI.</p>
         <p>The file must contain a worksheet named 'IMPORT' (XLSX) or be a standard CSV.</p>
@@ -28,4 +26,6 @@
 
 @code {
     private bool _updateExisting;
+
+    private Dictionary<string, string> FormValues() => new() { ["updateExisting"] = _updateExisting ? "true" : "false" };
 }

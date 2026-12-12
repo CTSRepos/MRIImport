@@ -26,7 +26,7 @@ public sealed partial class MriDb
             var distinctRefs = data.Select(r => r.REF).Distinct().ToList();
             var firstRef = keepGlRefs
                 ? (distinctRefs.FirstOrDefault() ?? string.Empty)
-                : (mriseq + 1).ToString(System.Globalization.CultureInfo.InvariantCulture).PadRight(refLen, '0');
+                : FormatSequenceId(mriseq + 1, refLen);
 
             var now = Now();
             var entryCount = 0;
@@ -37,7 +37,7 @@ public sealed partial class MriDb
                 foreach (var row in data.Where(r => r.REF == originalRef))
                 {
                     if (!keepGlRefs)
-                        row.REF = mriseq.ToString(System.Globalization.CultureInfo.InvariantCulture).PadRight(refLen, '0');
+                        row.REF = FormatSequenceId(mriseq, refLen);
                     row.USERID = userId;
                     row.LASTDATE = now;
                 }

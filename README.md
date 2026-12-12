@@ -156,12 +156,6 @@ would otherwise add, so MRI can frame it from another origin.
 
 ## Known issues carried over from the original code
 
-These behave exactly as before the .NET 10 migration and are flagged for review:
-
-- **Journal REF numbers use `PadRight`** (`MriDb.Journal.cs`): the next sequence number is padded with
-  zeros on the *right* to the REF field length (sequence 124 with length 6 gives `124000`). CMMisc batch IDs
-  had the same defect and now pad on the left (`000124`); if MRI expects left-padded journal REFs too,
-  switch the journal code to `MriDb.FormatSequenceId`.
 - **Dates and numbers are parsed with the server's culture.** Run the app with US regional settings,
   as MRI does, or `01/02/2024` may be read as 1 February.
 

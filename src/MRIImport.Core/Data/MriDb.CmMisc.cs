@@ -6,13 +6,6 @@ namespace MRIImport.Core.Data;
 public sealed partial class MriDb
 {
     /// <summary>
-    /// Formats a sequence number as an MRI ID: zero-padded on the left to the field length
-    /// (sequence 124 in a 6-character field gives <c>000124</c>).
-    /// </summary>
-    internal static string FormatSequenceId(int sequence, int fieldLength) =>
-        sequence.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(fieldLength, '0');
-
-    /// <summary>
     /// Creates a CMBTCH batch header (numbered from MRISEQ 'CMBATCH') and inserts the
     /// CMMISC rows into it, all in one transaction. Returns the new batch ID.
     /// </summary>

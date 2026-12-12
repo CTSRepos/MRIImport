@@ -145,6 +145,13 @@ public sealed partial class MriDb
             "SELECT FLDLENGTH FROM MRIField WHERE tablename = @TableName AND FIELDNAME = @FieldName",
             new { TableName = tableName, FieldName = fieldName }, tx);
 
+    /// <summary>
+    /// Formats a sequence number as an MRI ID: zero-padded on the left to the field length
+    /// (sequence 124 in a 6-character field gives <c>000124</c>).
+    /// </summary>
+    internal static string FormatSequenceId(int sequence, int fieldLength) =>
+        sequence.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(fieldLength, '0');
+
     // ── SQL builder ───────────────────────────────────────────────────────────
 
     /// <summary>

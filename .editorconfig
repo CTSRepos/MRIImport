@@ -14,8 +14,11 @@ indent_size = 2
 [*.cs]
 csharp_style_namespace_declarations = file_scoped:warning
 
-# Model properties mirror MRI column names (USER_DEFINED_ID1, JC_PHASECODE, ...).
-[src/MRIImport.Core/Models/*.cs]
+# 'Imports' and 'Shared' are Visual Basic keywords; irrelevant for a C#-only app.
+dotnet_diagnostic.CA1716.severity = none
+
+# Row properties mirror MRI column names (USER_DEFINED_ID1, JC_PHASECODE, ...).
+[src/MRIImport/Imports/**/*Row.cs]
 dotnet_diagnostic.CA1707.severity = none
 
 # Test method names use underscores.

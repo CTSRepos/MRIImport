@@ -1,0 +1,31 @@
+@page "/budget"
+@using MRIImport.Imports.Budget
+@inject BudgetImport Import
+
+@* Budgets. Called from MRI as /budget?db=BCP_PROD&UserId=jsmith *@
+
+<ImportShell Title="Import Budgets" Template="BUDGET_UPLOAD_TEMPLATE.xlsx"
+             OnImport="request => Import.RunAsync(request, _updateExisting)">
+    <Help>
+        <p>Upload an XLSX or CSV file to import budget data into MRI.</p>
+        <p>The file must contain a worksheet named 'IMPORT' (XLSX) or be a standard CSV.</p>
+        <p>Required fields: PERIOD, ENTITYID, DEPARTMENT, ACCTNUM, BASIS, BUDTYPE.</p>
+        <p>PERIOD format: YYYYMM (e.g. 202401 for January 2024).</p>
+        <p>
+            Turn on 'Update existing records' to update rows that already exist in the database
+            (matched on ACCTNUM + ENTITYID + DEPARTMENT + BASIS + BUDTYPE + PERIOD).
+            Without this option, the import will fail if any row already exists.
+        </p>
+        <p>All rows are saved in a single transaction — if any row fails, nothing is saved.</p>
+    </Help>
+    <Fields>
+        <MudSwitch @bind-Value="_updateExisting" Color="Color.Primary" Label="Update existing records" />
+        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">
+            When off, the import fails if any row already exists in MRI.
+        </MudText>
+    </Fields>
+</ImportShell>
+
+@code {
+    private bool _updateExisting;
+}

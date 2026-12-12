@@ -13,43 +13,59 @@ MRIImport.slnx
 ├── global.json                  Pins the .NET 10 SDK; opts dotnet test into Microsoft.Testing.Platform
 ├── Directory.Build.props        Shared settings: net10.0, nullable, analyzers, warnings as errors
 ├── Directory.Packages.props     Central package management: every NuGet version lives here
-├── .editorconfig
 │
-├── src/
-│   ├── MRIImport.Core           Class library: all business logic, UI-agnostic
-│   │   ├── Abstractions/        IImportHandler, IMRITable
-│   │   ├── Common/              ImportContext, ImportResult/ImportError, ImportOptions, helpers
-│   │   ├── Files/               ImportFileReader (XLSX/CSV → rows), ImportFileStore (audit copy)
-│   │   ├── Data/                MriDb (Dapper; one partial file per import), factory, connection resolver
-│   │   ├── Models/              One row model per MRI table + reference/lookup models
-│   │   ├── Handlers/            ImportHandlerBase (shared pipeline) + one handler per import
-│   │   └── ServiceCollectionExtensions.cs   AddMriImportCore(): registers everything
+├── src/MRIImport/               The app (one project)
+│   ├── Program.cs               Services: shared helpers + one line per import
+│   ├── Components/              App shell: App, Routes, MainLayout, Home, NotFound, Error
 │   │
-│   └── MRIImport.Web            Blazor Web App: presentation only
-│       ├── Program.cs
-│       ├── Components/
-│       │   ├── App.razor, Routes.razor
-│       │   ├── Layout/MainLayout.razor        Frameless layout + theme
-│       │   ├── Shared/ImportPage.razor        File drop zone, Import button, result
-│       │   ├── Shared/ImportResultView.razor  Success / validation-error grid / failure
-│       │   ├── Shared/InfoDialog.razor
-│       │   └── Pages/                         Journal, Budget, CmMisc, CmRecc, Home, NotFound, Error
-│       └── wwwroot/templates/                 Excel templates offered for download (see below)
+│   ├── Shared/                  Small helpers every import uses
+│   │   ├── ImportShell.razor        The common import page (see below)
+│   │   ├── ImportResultPanel.razor  Success banner / validation-error grid / failure banner
+│   │   ├── ImportResult.cs          ImportRequest, ImportResult, ImportError(s), ImportFileException
+│   │   ├── ImportRow.cs             Base for a spreadsheet row (just LineNumber)
+│   │   ├── SpreadsheetReader.cs     XLSX/CSV → List<TRow>, columns matched by name
+│   │   ├── Database.cs              Connection for ?db=, MRISEQ helpers, InsertSql<T>
+│   │   ├── UploadStore.cs           Audit copy of every uploaded file
+│   │   └── Text.cs                  IsBlank, IsDate, TrimUpper, ...
+│   │
+│   └── Imports/                 One self-contained folder per import
+│       ├── Journal/             JournalPage.razor, JournalRow.cs, JournalImport.cs
+│       ├── Budget/              BudgetPage.razor, BudgetRow.cs, BudgetImport.cs
+│       ├── TenantCharges/       TenantChargesPage.razor, TenantChargeRow.cs, TenantChargesImport.cs
+│       └── RecurringCharges/    RecurringChargesPage.razor, RecurringChargeRow.cs, RecurringChargesImport.cs
 │
-└── tests/
-    └── MRIImport.Core.Tests     xUnit v3: file reader, SQL builder, every handler's validation rules
+└── tests/MRIImport.Tests/       One test file per import, plus reader and database helpers
 ```
 
-### The import pipeline
+### An import folder
 
-Every handler derives from `ImportHandlerBase<TRow, TReference>`, which runs the same steps:
+Each import is three files and owns everything about that import:
 
-1. **Check page inputs** (e.g. CMMisc batch date and description)
-2. **Parse** the file into `TRow` objects (`ImportFileReader`)
-3. **Normalise** each row (trim, upper-case, pad)
-4. **Load reference data** from MRI (entities, accounts, buildings, ...) into hash lookups
-5. **Validate**: a pure function of the rows and the reference data, so it is unit-tested without a database
-6. **Upload** in a single transaction and return the success message
+| File | Contains |
+|---|---|
+| `XxxPage.razor` | The route MRI calls, the help text, and any extra inputs (batch date, switches, ...) |
+| `XxxRow.cs` | The spreadsheet columns, one `string?` property per column |
+| `XxxImport.cs` | `RunAsync`, read top to bottom: read the file → normalise → load look-up lists → validate → save. All SQL for the import is in this file, for however many tables it writes, in one transaction. |
+
+`Validate` is a pure function of the rows and the look-up lists, so it is unit-tested without a database.
+
+### The common page
+
+A page wraps its own inputs in `ImportShell` and hands it the import to run:
+
+```razor
+<ImportShell Title="Import Tenant Charges" Template="CMMISC_UPLOAD_TEMPLATE.xlsx"
+             CanImport="_batchDate is not null"
+             OnImport="request => Import.RunAsync(request, _batchDate!.Value, _description!)">
+    <Help> ...instructions... </Help>
+    <Fields> ...page-specific inputs... </Fields>
+</ImportShell>
+```
+
+The shell provides the title, help dialog, template link, file drop zone, Import button, the
+audit copy of the upload, and the result banner. It also turns exceptions into banners:
+an unreadable file shows its message; a database error shows
+"The import failed with a database error. Nothing was saved." with the details underneath.
 
 ---
 
@@ -80,20 +96,20 @@ The site root (`/`) lists the imports, which is handy for development and suppor
 ### Templates
 
 The "Download template" button appears only when the template file exists in
-`src/MRIImport.Web/wwwroot/templates/`. Expected names:
+`src/MRIImport/wwwroot/templates/`. Expected names:
 `JOURNAL_UPLOAD_TEMPLATE.xlsx`, `BUDGET_UPLOAD_TEMPLATE.xlsx`, `CMMISC_UPLOAD_TEMPLATE.xlsx`, `CMRECC_UPLOAD_TEMPLATE.xlsx`.
 
 ---
 
 ## Adding a new import type
 
-1. **Model**: `src/MRIImport.Core/Models/MyThing.cs`, a class deriving from `MRITableBase`
-2. **Upload**: `src/MRIImport.Core/Data/MriDb.MyThing.cs`, a partial `MriDb` method that writes the rows
-3. **Handler**: `src/MRIImport.Core/Handlers/MyThingHandler.cs`, deriving from `ImportHandlerBase<MyThing, MyThingReferenceData>`
-4. **Register** it in `ServiceCollectionExtensions.AddMriImportCore`
-5. **Page**: `src/MRIImport.Web/Components/Pages/MyThing.razor`, which injects the handler and renders
-   `<ImportPage Handler="Handler" />` (put any extra inputs inside it, and pass `GetExtraParameters`)
-6. **Tests**: add validation tests to `tests/MRIImport.Core.Tests`
+1. Copy an existing folder under `src/MRIImport/Imports/` (e.g. `Budget`) and rename the files and classes.
+2. In the row class, list the spreadsheet columns.
+3. In the import class, write the look-ups, validation and SQL. Use `Database.InsertSql<TRow>("TABLE")`
+   when the row's properties match a table's columns, or write the INSERT by hand.
+4. In the page, set the `@page` route, title, template name and help text.
+5. Register the import in `Program.cs`: `builder.Services.AddTransient<XxxImport>();`
+6. Add validation tests in `tests/MRIImport.Tests`.
 
 ---
 
@@ -134,7 +150,7 @@ dotnet test
 ```
 
 ```bash
-dotnet run --project src/MRIImport.Web
+dotnet run --project src/MRIImport
 ```
 
 The launch profile opens `https://localhost:7180/journal?db=MRI_TEST&UserId=devuser`.
@@ -144,10 +160,13 @@ The launch profile opens `https://localhost:7180/journal?db=MRI_TEST&UserId=devu
 ## IIS deployment
 
 1. Install the **ASP.NET Core 10.0 Hosting Bundle** on the server
-2. Publish: `dotnet publish src/MRIImport.Web -c Release -o publish`
+2. Publish: `dotnet publish src/MRIImport -c Release -o publish`
 3. Point an IIS application at the publish output; app pool = **No Managed Code**
 4. Enable **WebSockets** in IIS (Blazor Server uses them; it falls back to long polling otherwise)
 5. Make sure the app pool identity can write to `ApplicationSettings:FileSavePath`
+
+The app is published as `MRIImport.dll` (it was `MRIImport.Web.dll` before the projects were merged);
+the `web.config` in the publish output already points at the new name.
 
 Iframe embedding: the app suppresses the `X-Frame-Options` header that ASP.NET Core antiforgery
 would otherwise add, so MRI can frame it from another origin.

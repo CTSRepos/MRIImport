@@ -1,0 +1,19 @@
+@page "/journal"
+@using MRIImport.Imports.Journal
+@inject JournalImport Import
+
+@* GL journal entries. Called from MRI as /journal?db=BCP_PROD&UserId=jsmith *@
+
+<ImportShell Title="Import Journal Entries" Template="JOURNAL_UPLOAD_TEMPLATE.xlsx"
+             OnImport="Import.RunAsync">
+    <Help>
+        <p>Upload an XLSX or CSV file to import General Ledger journal entries into MRI.</p>
+        <p>The file must contain a worksheet named 'IMPORT' (XLSX) or be a standard CSV.</p>
+        <p>The first row must be a header row with column names matching the JOURNAL table fields.</p>
+        <p>Required fields: PERIOD, ENTITYID, ACCTNUM, DEPARTMENT, BASIS, AMT, ENTRDATE, STATUS, REF, SOURCE.</p>
+        <p>PERIOD format: YYYYMM (e.g. 202401 for January 2024).</p>
+        <p>STATUS must be 'P' (posted) or 'U' (unposted).</p>
+        <p>All entries with the same REF must balance to zero (debits = credits).</p>
+        <p>The import will be rejected if any validation error is found.</p>
+    </Help>
+</ImportShell>

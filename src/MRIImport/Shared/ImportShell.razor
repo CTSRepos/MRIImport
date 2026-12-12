@@ -1,0 +1,266 @@
+@implements IDisposable
+@using System.Data.Common
+@using Microsoft.Extensions.Options
+@inject UploadStore Uploads
+@inject IOptions<UploadOptions> Options
+@inject IWebHostEnvironment Environment
+@inject ILogger<ImportShell> Logger
+
+@*
+    The common page for every import. A page wraps its own inputs in this component and
+    supplies OnImport; the shell does the rest:
+      title, help dialog, template link, file drop zone, Import button,
+      saving the upload, running the import, and showing the result.
+    MRI calls each page as /<import>?db=<connection name>&UserId=<mri user>.
+*@
+
+<PageTitle>@Title</PageTitle>
+
+<MudPaper Elevation="2" Class="pa-6 mb-4">
+
+    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-4">
+        <MudStack Row AlignItems="AlignItems.Center" Spacing="1">
+            <MudText Typo="Typo.h5" Color="Color.Primary">@Title</MudText>
+            @if (Help is not null)
+            {
+                <MudTooltip Text="Import instructions">
+                    <MudIconButton Icon="@Icons.Material.Outlined.Info" Size="Size.Small"
+                                   aria-label="Import instructions" OnClick="() => _helpOpen = true" />
+                </MudTooltip>
+            }
+        </MudStack>
+
+        @if (_templateUrl is not null)
+        {
+            <MudButton Href="@_templateUrl" Target="_blank" Variant="Variant.Text" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Outlined.Download" Size="Size.Small">
+                Download template
+            </MudButton>
+        }
+    </MudStack>
+
+    <MudDivider Class="mb-4" />
+
+    @if (Fields is not null)
+    {
+        <div class="mb-4">@Fields</div>
+    }
+
+    <MudFileUpload T="IBrowserFile" @ref="_upload" FilesChanged="OnFileSelected" Accept=".xlsx,.xls,.csv"
+                   DragAndDrop @bind-Dragging="_dragging" Disabled="_isImporting">
+        <CustomContent>
+            <MudPaper Outlined Class="@DropZoneClass" @onclick="context.OpenFilePickerAsync">
+                @if (_file is null)
+                {
+                    <MudStack AlignItems="AlignItems.Center" Spacing="1">
+                        <MudIcon Icon="@Icons.Material.Outlined.CloudUpload" Size="Size.Large" Color="Color.Primary" />
+                        <MudText Typo="Typo.body1">Drag and drop an import file here, or click to browse</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                            .xlsx (worksheet named IMPORT) or .csv, up to @FormatFileSize(Options.Value.MaxUploadBytes)
+                        </MudText>
+                    </MudStack>
+                }
+                else
+                {
+                    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.Center">
+                        <MudIcon Icon="@Icons.Material.Outlined.Description" Color="Color.Primary" />
+                        <MudText Typo="Typo.body1">@_file.Name</MudText>
+                        <MudText Typo="Typo.caption" Color="Color.Secondary">(@FormatFileSize(_file.Size))</MudText>
+                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="Remove file"
+                                       Disabled="_isImporting" OnClick="ClearFileAsync" />
+                    </MudStack>
+                }
+            </MudPaper>
+        </CustomContent>
+        @* The drop zone already shows the chosen file; suppress MudBlazor's own file chips. *@
+        <SelectedTemplate />
+    </MudFileUpload>
+
+</MudPaper>
+
+<MudStack Row AlignItems="AlignItems.Center" Spacing="3" Class="mb-4">
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Upload"
+               Disabled="!ReadyToImport" OnClick="RunImportAsync">
+        @if (_isImporting)
+        {
+            <MudProgressCircular Size="Size.Small" Indeterminate Class="mr-2" />
+            <span>Importing…</span>
+        }
+        else
+        {
+            <span>Import File</span>
+        }
+    </MudButton>
+
+    @if (_isImporting)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Secondary">Processing @_file?.Name — please wait…</MudText>
+    }
+    else if (_file is not null && !CanImport)
+    {
+        <MudText Typo="Typo.body2" Color="Color.Secondary">Fill in the required fields above to enable the import.</MudText>
+    }
+</MudStack>
+
+@if (_result is not null)
+{
+    <ImportResultPanel Result="_result" OnClose="() => _result = null" />
+}
+
+<MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mt-6">
+    Server: @s_serverName &nbsp;|&nbsp; User: @UserId &nbsp;|&nbsp; DB: @Db
+</MudText>
+
+@if (Help is not null)
+{
+    <MudDialog @bind-Visible="_helpOpen" Options="s_helpOptions">
+        <TitleContent>
+            <MudStack Row AlignItems="AlignItems.Center" Spacing="2">
+                <MudIcon Icon="@Icons.Material.Outlined.Info" Color="Color.Primary" />
+                <MudText Typo="Typo.h6">@Title</MudText>
+            </MudStack>
+        </TitleContent>
+        <DialogContent>
+            <div class="import-help">@Help</div>
+        </DialogContent>
+        <DialogActions>
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="() => _helpOpen = false">Close</MudButton>
+        </DialogActions>
+    </MudDialog>
+}
+
+@code {
+    private static readonly string s_serverName = System.Net.Dns.GetHostName();
+    private static readonly DialogOptions s_helpOptions = new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true };
+
+    /// <summary>Page title, e.g. "Import Journal Entries".</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>Template file name under wwwroot/templates; the download button shows only if it exists.</summary>
+    [Parameter]
+    public string? Template { get; set; }
+
+    /// <summary>Instructions shown in the help dialog.</summary>
+    [Parameter]
+    public RenderFragment? Help { get; set; }
+
+    /// <summary>Page-specific inputs shown above the file drop zone.</summary>
+    [Parameter]
+    public RenderFragment? Fields { get; set; }
+
+    /// <summary>False while required page inputs are missing; keeps the Import button disabled.</summary>
+    [Parameter]
+    public bool CanImport { get; set; } = true;
+
+    /// <summary>Runs the import. Exceptions are caught here and shown as an error banner.</summary>
+    [Parameter, EditorRequired]
+    public Func<ImportRequest, Task<ImportResult>> OnImport { get; set; } = default!;
+
+    [SupplyParameterFromQuery(Name = "UserId")]
+    private string? UserId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "db")]
+    private string? Db { get; set; }
+
+    private readonly CancellationTokenSource _cts = new();
+    private MudFileUpload<IBrowserFile>? _upload;
+    private IBrowserFile? _file;
+    private ImportResult? _result;
+    private bool _isImporting;
+    private bool _dragging;
+    private bool _helpOpen;
+    private string? _templateUrl;
+
+    private bool ReadyToImport => _file is not null && CanImport && !_isImporting;
+
+    private string DropZoneClass =>
+        "drop-zone pa-6 d-flex justify-center align-center" + (_dragging ? " drop-zone--dragging" : "");
+
+    protected override void OnInitialized()
+    {
+        if (Template is not null && Environment.WebRootFileProvider.GetFileInfo($"templates/{Template}").Exists)
+            _templateUrl = $"templates/{Uri.EscapeDataString(Template)}";
+    }
+
+    private void OnFileSelected(IBrowserFile? file)
+    {
+        _result = null;
+        _file = file;
+
+        var max = Options.Value.MaxUploadBytes;
+        if (file is not null && file.Size > max)
+        {
+            _result = ImportResult.Failed(
+                $"'{file.Name}' is {FormatFileSize(file.Size)}; the largest file accepted is {FormatFileSize(max)}.");
+            _file = null;
+        }
+    }
+
+    private async Task ClearFileAsync()
+    {
+        _file = null;
+        _result = null;
+        if (_upload is not null)
+            await _upload.ClearAsync();
+    }
+
+    private async Task RunImportAsync()
+    {
+        if (_file is not { } file) return;
+
+        _isImporting = true;
+        _result = null;
+        StateHasChanged();
+
+        Logger.LogInformation("{Import}: {File} by {UserId} into {Db}", Title, file.Name, UserId, Db);
+        try
+        {
+            string savedPath;
+            await using (var stream = file.OpenReadStream(Options.Value.MaxUploadBytes, _cts.Token))
+            {
+                savedPath = await Uploads.SaveAsync(stream, file.Name, _cts.Token);
+            }
+
+            _result = await OnImport(new ImportRequest(savedPath, file.Name, Db ?? string.Empty, UserId ?? string.Empty));
+            Logger.LogInformation("{Import}: {Outcome} {Message} ({Errors} validation errors)",
+                Title, _result.Success ? "succeeded." : "failed.", _result.Message, _result.Errors.Count);
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+        {
+            // The user left the page.
+        }
+        catch (ImportFileException ex)
+        {
+            _result = ImportResult.Failed(ex.Message);
+        }
+        catch (DbException ex)
+        {
+            // Every import writes in one transaction, so a database error means nothing was saved.
+            Logger.LogError(ex, "{Import}: database error", Title);
+            _result = ImportResult.Failed("The import failed with a database error. Nothing was saved.", ex.Message);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "{Import}: unexpected error", Title);
+            _result = ImportResult.Failed("An unexpected error occurred during the import.", ex.ToString());
+        }
+        finally
+        {
+            _isImporting = false;
+        }
+    }
+
+    private static string FormatFileSize(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1024 * 1024 => $"{bytes / 1024.0:F1} KB",
+        _ => $"{bytes / (1024.0 * 1024):F1} MB",
+    };
+
+    public void Dispose()
+    {
+        _cts.Cancel();
+        _cts.Dispose();
+    }
+}

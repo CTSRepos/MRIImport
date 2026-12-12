@@ -1,0 +1,20 @@
+@page "/cmrecc"
+@using MRIImport.Imports.RecurringCharges
+@inject RecurringChargesImport Import
+
+@* Recurring charges. Called from MRI as /cmrecc?db=BCP_PROD&UserId=jsmith *@
+
+<ImportShell Title="Import Recurring Charges" Template="CMRECC_UPLOAD_TEMPLATE.xlsx"
+             OnImport="Import.RunAsync">
+    <Help>
+        <p>Upload an XLSX or CSV file to import recurring charges into MRI.</p>
+        <p>The file must contain a worksheet named 'IMPORT' (XLSX) or be a standard CSV.</p>
+        <p>Required fields: BLDGID, LEASID, INCCAT, EFFDATE, FRQUENCY, MFEXEMPT, CHARGEDAY, ADVANCE, INEFFECT, PROPOSED.</p>
+        <p>EFFDATE must be on or after the building's current billing date.</p>
+        <p>
+            If an active recurring charge already exists for the same building, lease, and income category,
+            its end date will automatically be set to one day before the new effective date.
+        </p>
+        <p>All changes are applied in a single transaction — if any row fails, nothing is saved.</p>
+    </Help>
+</ImportShell>

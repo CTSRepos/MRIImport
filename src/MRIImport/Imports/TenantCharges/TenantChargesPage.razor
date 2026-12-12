@@ -1,0 +1,43 @@
+@page "/cmmisc"
+@using MRIImport.Imports.TenantCharges
+@inject TenantChargesImport Import
+
+@*
+    Tenant charges. Called from MRI as /cmmisc?db=BCP_PROD&UserId=jsmith
+    Import stays disabled until the batch description and date are filled in.
+*@
+
+<ImportShell Title="Import Tenant Charges" Template="CMMISC_UPLOAD_TEMPLATE.xlsx"
+             CanImport="!string.IsNullOrWhiteSpace(_description) && _batchDate is not null"
+             OnImport="request => Import.RunAsync(request, _batchDate!.Value, _description!.Trim())">
+    <Help>
+        <p>Upload an XLSX or CSV file to import miscellaneous tenant charges into MRI.</p>
+        <p>The file must contain a worksheet named 'IMPORT' (XLSX) or be a standard CSV.</p>
+        <p>Required fields: ITEM, BLDGID, LEASID, TRANDATE, INCCAT, SRCCODE, DESCRPTN, TRANAMT.</p>
+        <p>A batch header record will be created automatically using the batch date and description you provide.</p>
+        <p>All rows are imported as a single unposted batch.</p>
+    </Help>
+    <Fields>
+        <MudGrid Spacing="3">
+            <MudItem xs="12" sm="6">
+                <MudTextField @bind-Value="_description" Label="Batch Description" Variant="Variant.Outlined"
+                              Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.Description"
+                              Required RequiredError="Batch description is required."
+                              MaxLength="50" Counter="50" Immediate
+                              HelperText="A short description for this charge batch" />
+            </MudItem>
+            <MudItem xs="12" sm="4">
+                <MudDatePicker @bind-Date="_batchDate" Label="Batch Date" Variant="Variant.Outlined"
+                               Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.CalendarToday"
+                               Required RequiredError="Batch date is required."
+                               DateFormat="MM/dd/yyyy" Editable
+                               HelperText="The posting date for this batch" />
+            </MudItem>
+        </MudGrid>
+    </Fields>
+</ImportShell>
+
+@code {
+    private string? _description;
+    private DateTime? _batchDate = DateTime.Today;
+}

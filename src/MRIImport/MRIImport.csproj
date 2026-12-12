@@ -21,4 +21,15 @@
     <InternalsVisibleTo Include="MRIImport.Tests" />
   </ItemGroup>
 
+  <!--
+    BlazorDebugProxy is only for debugging the browser code from Visual Studio (Development).
+    The WebAssembly.Server package copies it into the publish output; leave it out of what goes to IIS.
+  -->
+  <Target Name="ExcludeBlazorDebugProxyFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').Replace('\','/').StartsWith('BlazorDebugProxy/'))" />
+    </ItemGroup>
+  </Target>
+
 </Project>

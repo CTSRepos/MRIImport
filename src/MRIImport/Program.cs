@@ -54,7 +54,12 @@ try
 
     var app = builder.Build();
 
-    if (!app.Environment.IsDevelopment())
+    if (app.Environment.IsDevelopment())
+    {
+        // Lets Visual Studio set breakpoints in the browser code (uses BlazorDebugProxy; never on IIS).
+        app.UseWebAssemblyDebugging();
+    }
+    else
     {
         app.UseExceptionHandler("/error", createScopeForErrors: true);
         app.UseHsts();

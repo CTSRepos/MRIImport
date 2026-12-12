@@ -188,7 +188,9 @@ The launch profile opens `https://localhost:7180/journal?db=MRI_TEST&UserId=devu
 1. Install the **ASP.NET Core 10.0 Hosting Bundle** on each server, then restart IIS
 2. **Publish** (not just Build): `dotnet publish src/MRIImport -c Release -o C:\Publish\MRIImport`,
    or Visual Studio → Publish. The output must contain `wwwroot\_framework` (the browser app),
-   `wwwroot\css`, `wwwroot\templates` and `web.config`. `bin\Release\...` is not deployable.
+   `wwwroot\css`, `wwwroot\templates`, `runtimes` (SQL Server driver) and `web.config`.
+   `bin\Release\...` is not deployable. Publish leaves out `BlazorDebugProxy` (Visual Studio
+   debugging only) and translated resource folders (`cs`, `de`, ...): the app is English only.
 3. Point an IIS application at the publish output; app pool = **No Managed Code**
 4. Make sure the app pool identity can write to `ApplicationSettings:FileSavePath` and the `logs` folder
 5. Put real connection strings in `appsettings.Production.json` on each server (publishing never overwrites it)

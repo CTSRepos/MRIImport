@@ -107,7 +107,9 @@ The site root (`/`) lists the imports, which is handy for development and suppor
   Formula cells are read from the value Excel cached in the file; they are not recalculated.
 - **CSV**: standard comma-separated. Row 1 = column headers.
 - Column names must match the model's property names (case-insensitive). Extra columns are ignored.
-- Completely empty rows are skipped. Errors refer to the row number in the file.
+- Blank rows are skipped: rows where every column the import reads is empty, spaces, invisible
+  characters or an Excel error such as `#N/A` (lookup formulas copied below the data). Values in
+  other columns, such as notes or totals, don't count. Errors refer to the row number in the file.
 
 ### Templates
 

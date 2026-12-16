@@ -11,7 +11,11 @@ namespace MRIImport.Shared;
 ///   <item>XLSX: the worksheet named <c>IMPORT</c>. Formula cells use the value Excel cached in the file.</item>
 ///   <item>CSV: comma-separated, quoted fields allowed.</item>
 ///   <item>Row 1 holds column names, matched to properties ignoring case; unknown columns are ignored.</item>
-///   <item>Empty rows are skipped. A file with no data rows is rejected.</item>
+///   <item>
+///     Blank rows are skipped: rows where every column the import reads is empty, spaces, invisible
+///     characters or an Excel error such as <c>#N/A</c> (lookup formulas copied below the data).
+///     Values in other columns (notes, totals) don't count. A file with no data rows is rejected.
+///   </item>
 /// </list>
 /// Throws <see cref="ImportFileException"/> with a user-facing message when the file is unusable.
 /// </summary>
@@ -117,7 +121,7 @@ public static class SpreadsheetReader
         return rows;
     }
 
-    /// <summary>Builds a row from one line of values, or returns null if the line is empty.</summary>
+    /// <summary>Builds a row from one line of values, or returns null if the row is blank.</summary>
     private static T? ToRow<T>(int lineNumber, List<string> header, IEnumerable<string> values,
                                Dictionary<string, PropertyInfo> columns) where T : ImportRow, new()
     {
@@ -126,15 +130,43 @@ public static class SpreadsheetReader
 
         foreach (var (name, raw) in header.Zip(values))
         {
-            var value = raw.Trim();
-            if (name.Length == 0 || value.Length == 0) continue; // columns without a header are ignored
-            hasData = true;
-            if (columns.TryGetValue(name, out var property))
-                property.SetValue(row, value);
+            // Only the import's own columns count; anything else (notes, totals, no header) is ignored.
+            if (!columns.TryGetValue(name, out var property)) continue;
+
+            var value = Clean(raw);
+            if (value.Length == 0) continue;
+
+            property.SetValue(row, value);
+            hasData |= !IsExcelError(value);
         }
 
         return hasData ? row : null;
     }
+
+    /// <summary>Characters that don't show in Excel but would make a cell non-empty (or break a code lookup).</summary>
+    private static readonly System.Buffers.SearchValues<char> s_invisible =
+        System.Buffers.SearchValues.Create("\u200B\u200C\u200D\u2060\uFEFF\u00AD");
+
+    /// <summary>The value trimmed, without invisible characters.</summary>
+    internal static string Clean(string raw)
+    {
+        var value = raw.Trim();
+        if (value.AsSpan().IndexOfAny(s_invisible) < 0)
+            return value;
+
+        return string.Concat(value.Where(c => !s_invisible.Contains(c))).Trim();
+    }
+
+    private static readonly HashSet<string> s_excelErrors = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "#N/A", "#REF!", "#VALUE!", "#DIV/0!", "#NAME?", "#NULL!", "#NUM!", "#SPILL!", "#CALC!", "#GETTING_DATA", "#FIELD!",
+    };
+
+    /// <summary>
+    /// An Excel error such as #N/A. A row with nothing else in it is blank (a lookup formula copied
+    /// below the data); in a row with data, the error stays and validation reports it.
+    /// </summary>
+    internal static bool IsExcelError(string value) => s_excelErrors.Contains(value);
 
     /// <summary>Splits one CSV line, honouring quoted fields and escaped quotes (<c>""</c>).</summary>
     internal static List<string> ParseCsvLine(string line)
